@@ -20,11 +20,11 @@ export function run(limit = 1500, until = 9) {
 }
 // Play the finale from a full book: the parade, the ship, the rock storm, the cave, the egg and the ride on the secret friend.
 export function finish(limit = 400) {
-  const g = window.game, log = []; g.frozen = true; if (g.mode === 'title') document.getElementById('play').click(); let t = 0, s = -1, n = 0;
-  g.bot = (walk) => { n++; const m = g.mount, G = g.goal, act = n % 30 === 0 && !!g.target?.go, at = G === 13 ? g.cave.eggP : g.goals[G].at(); if (!at) return { x: 0, y: 0, z: true };
+  const g = window.game, log = []; g.frozen = true; if (g.mode === 'title') document.getElementById('play').click(); let t = 0, s = -1, n = 0, away = 0;
+  g.bot = (walk) => { n++; const m = g.mount, G = g.goal, gap = Math.hypot(g.robo.pos.x - g.pos.x, g.robo.pos.z - g.pos.z), far = G === 16 && m && (away = gap < 14 ? 1 : gap > 32 ? 0 : away), act = n % 30 === 0 && !!g.target?.go, at = far ? { x: g.pos.x * 2 - g.robo.pos.x, y: 14, z: g.pos.z * 2 - g.robo.pos.z } : G === 13 ? g.cave.eggP : g.goals[G].at(); if (!at) return { x: 0, y: 0, z: true };
     const dx = at.x - g.pos.x, dy = at.y - g.pos.y, dz = at.z - g.pos.z, a = Math.atan2(dx, dz); let e = a - g.yaw; e = Math.atan2(Math.sin(e), Math.cos(e));
     if (!m) { const near = G === 13 && g.pos.z < at.z + 3; return { x: 0, y: .5, wx: near || (g.target?.go && G !== 12) ? 0 : Math.sin(a), wz: near || (g.target?.go && G !== 12) ? 0 : Math.cos(a), act }; }
-    return { x: c(-e * 2), y: c(Math.atan2(dy, Math.hypot(dx, dz)) / .95), aim: true, z: G === 11 || G === 12, act: G === 13 && act, off: (G === 13 && Math.hypot(dx, dz) < 14 && dz < -4) || G === 14 || (G === 15 && m === g.ship), b: false }; };
-  while (t < limit && !(g.goal === 16 && t - log.at(-1)?.at > 4)) { if (g.mode === 'win') document.getElementById('keep').click(); g.mode = 'play'; g.step(1 / 60); t += 1 / 60; const k = g.parade.on ? 'parade' : g.goal; if (k !== s) { s = k; log.push({ goal: k, at: Math.round(t) }); } }
+    return { x: c(-e * 2), y: c(Math.atan2(dy, Math.hypot(dx, dz)) / .95), aim: true, z: G === 11 || G === 12 || G === 16, act: G === 13 && act, off: (G === 13 && Math.hypot(dx, dz) < 14 && dz < -4) || G === 14 || (G === 15 && m === g.ship), b: false }; };
+  while (t < limit && !(g.goal === 17 && t - log.at(-1)?.at > 4)) { if (g.mode === 'win') document.getElementById('keep').click(); g.mode = 'play'; g.step(1 / 60); t += 1 / 60; const k = g.parade.on ? 'parade' : g.goal; if (k !== s) { s = k; log.push({ goal: k, at: Math.round(t) }); } }
   g.bot = null; g.frozen = false; return { log, t: Math.round(t), goal: g.goal, mount: g.mount?.o.name, pos: g.pos.toArray().map((v) => +v.toFixed(1)) };
 }

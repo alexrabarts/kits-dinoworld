@@ -132,7 +132,7 @@ export function makeSurface(scene) {
       vec2 u=p/460.+.5;float inb=step(0.,u.x)*step(u.x,1.)*step(0.,u.y)*step(u.y,1.);float dep=mix(40.,max(-texture2D(uH,u).r,0.),inb);
       float f=.02+.98*pow(1.-max(dot(n,-v),0.),5.);vec3 r=reflect(v,n);r.y=abs(r.y);
       vec3 col=skyCol(r)*f;float s=max(dot(r,uSun),0.);col+=vec3(1.,.82,.55)*(pow(s,420.)*22.+pow(s,60.)*.35);
-      f*=.8;float a=f;float deep=max(smoothstep(1.5,16.,dep)*.94,smoothstep(.6,3.,dep)*(1.-exp(-dep/max(-v.y,.02)*.05)));vec3 body=mix(uLight*.55+uMid,uDeep*2.5,smoothstep(8.,34.,dep))+uLight*.16*smoothstep(1.2,2.3,h);col+=body*deep*(1.-f);a=mix(f,1.,deep);
+      f*=.8;float a=f;float deep=max(smoothstep(1.5,16.,dep)*.94,smoothstep(.6,3.,dep)*(1.-exp(-dep/max(-v.y,.02)*.16)));vec3 body=mix(uLight*.55+uMid,uDeep*2.5,smoothstep(8.,34.,dep))+uLight*.16*smoothstep(1.2,2.3,h);col+=body*deep*(1.-f);a=mix(f,1.,deep);
       float w1=sin(dep*5.2-uTime*1.5+vn(p*.25)*5.),nz=fbm(p*.9+vec2(uTime*.12,0.)),fo=smoothstep(1.5,.0,dep)*smoothstep(.15,.95,w1*.5+nz)+smoothstep(.3,.02,dep)*.8;fo=clamp(fo*(.45+nz),0.,1.);
       col=mix(col,vec3(.95,.95,.9)*uTint,fo);a=mix(a,1.,fo);
       vec3 fg=skyCol(normalize(vec3(v.x,.02,v.z)))*.92;float T=exp(-D*.003);gl_FragColor=vec4(mix(fg*a,col,T),a);}` }));

@@ -33,6 +33,9 @@ There are no names and no chat. The two devices connect directly to each other, 
 4. Zap space rocks. Dodge T. rex, feed it when it is dizzy, then do the same for the megalodon.
 
 5. Fill the dino book with all 16 kinds. The finale starts: a parade on the beach, a flight in the mother ship, a rock storm, and a crystal cave with a giant egg. The secret dinosaur that hatches grows up, and can run, swim and fly.
+6. Beat the last boss: a huge robot T. rex. Zap its cannons, then its chest, then its head. Your friends come to help for the last part. When it is beaten, it turns good and you can ride it.
+
+Other baddies: egg thieves (zap or catch them), a giant crab that sleeps under the beach, and robot sharks in deep water. None of them can take away eggs or friends that you already have.
 
 Things to zap, once the lasers are on and the player is riding: space rocks, crystals, robots, a golden comet (three hits) and cavemen. Cavemen with red paint throw spears at friendly dinosaurs. Cave people with flowers are friends: zap one and you get told off, and the lasers stop for three seconds.
 
@@ -49,6 +52,7 @@ The animals lived at different times. Most are from the Late Cretaceous. Megalod
 - `js/outfit.js`: the hero's clothes and hair.
 - `js/tribe.js`: the cave people, their camp and the raids.
 - `js/finale.js`: fireworks, the parade, the cave and the extra laser targets.
+- `js/baddies.js`: the robot T. rex, the egg thief, the crab and the robot sharks.
 - `js/main.js`: input, rules, camera, HUD and saving. `GOALS` and `LEVELS` set the order and pace.
 - `js/net.js`: two-player games. One player moves each animal at a time; progress only grows, so it merges in any order.
 - `js/audio.js`: synthesised sound and spoken goals.
@@ -61,4 +65,4 @@ There are no model, texture or sound files. Render scale drops by itself on slow
 
     await import('./bot.js').then(m => m.run())
 
-`m.finish()` plays the finale. It needs a game with a full book.
+`m.finish()` plays the finale and the boss. It needs a game with a full book.

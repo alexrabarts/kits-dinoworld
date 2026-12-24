@@ -11,7 +11,7 @@ import { MotherShip } from './alien.js';
 
 const LIB = 'https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js', SRI = 'sha384-x0YgkOr/3UOZP2CRDxGW9e0Q+2Qjyr3uJrm4xU32Y7ZCNAo7Cc7bjhrZMi/dwczu';
 const ROOM = 'kits-dinoworld-', ABC = 'BCDFGHJKLMNPQRSTVWXZ', SIZE = 6, MAX = 2, RATE = 1 / 12, STALE = 2.5;
-const STATES = ['roam', 'stalk', 'aim', 'lunge', 'tired'], MODES = ['idle', 'run', 'air', 'swim', 'ride', 'ship'];
+const STATES = ['roam', 'stalk', 'aim', 'lunge', 'tired'], MODES = ['idle', 'run', 'air', 'swim', 'ride', 'ship', 'robot'];
 // Shirt, hair and marker colours, so players can tell each other apart. Player 0 is Kit.
 export const LOOKS = [[[1, 1, 1], [1, 1, 1], 0xffd23f], [[2.6, .4, .8], [.42, .3, .26], 0xff5d47], [[.4, .8, 5], [.2, .17, .17], 0x4fc3ff], [[.6, 1.25, .5], [1.05, .5, .3], 0x8fdc5a]];
 const num = (v, a, b) => (Number.isFinite(v) ? clamp(v, a, b) : null), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), r2 = (v) => Math.round(v * 100) / 100, int = (v, n) => Number.isInteger(v) && v >= 0 && v < n;
@@ -57,7 +57,7 @@ export class Net {
   restart() { if (this.on && !this.guest) for (const [id, c] of this.conns) if (c.open) c.send({ t: 'w', id, d: this.onEvent.pack(), o: this.owner }); }
   hear(from, d) { // `from` is the connection the message came through, which a sender cannot fake
     if (!d || typeof d !== 'object') return; const host = !this.guest, n = this.owner.length;
-    if (d.t === 's') { const id = host ? from : d.p; if (!int(id, MAX) || id === this.id) return; this.pose(id, d); if (host) this.tell({ t: 's', p: id, h: d.h, b: d.b }, from); }
+    if (d.t === 's') { const id = host ? from : d.p; if (!int(id, MAX) || id === this.id) return; this.pose(id, d); if (host) this.tell({ t: 's', p: id, h: d.h, b: d.b, r: d.r }, from); }
     else if (d.t === 'p') { this.merging = true; try { this.onEvent.merge(d.d); } finally { this.merging = false; } if (host) this.tell({ t: 'p', d: this.onEvent.pack() }, from); }
     else if (host && d.t === 'own' && int(d.i, n)) { const busy = this.riderOf(d.i), free = (busy < 0 || busy === from) && (this.owner[d.i] === 0 || this.owner[d.i] === from || d.r === 1); if (free) this.owner[d.i] = from; this.tell({ t: 'o', i: d.i, p: this.owner[d.i] }); }
     else if (host && d.t === 'free' && int(d.i, n) && this.owner[d.i] === from) { this.settle(d.i); this.tell({ t: 'o', i: d.i, p: 0 }); }
@@ -68,6 +68,7 @@ export class Net {
   pose(id, d) {
     const h = d.h, now = this.clock; if (Array.isArray(h) && h.length >= 10) { const x = num(h[0], -140, 140), y = num(h[1], -80, 120), z = num(h[2], -140, 180), yaw = num(h[3], -1e4, 1e4), pitch = num(h[4], -2, 2), sp = num(h[5], -40, 60), turn = num(h[6], -2, 2); if ([x, y, z, yaw, pitch, sp, turn].includes(null) || !int(h[7], MODES.length)) return;
       const m = this.mate(id); m.to.set(x, y, z); Object.assign(m, { ty: yaw, pitch, speed: sp, turn, mode: MODES[h[7]], mount: int(h[8], this.owner.length) ? h[8] : -1, zap: h[9] === 1, at: now }); if (m.fresh || m.pos.distanceTo(m.to) > 14) { m.pos.copy(m.to); m.yaw = yaw; m.fresh = false; } }
+    if (Array.isArray(d.r) && (id === 0 || this.mates.get(id)?.mode === 'robot')) { const v = [num(d.r[0], -140, 140), num(d.r[1], -80, 120), num(d.r[2], -140, 180), num(d.r[3], -10, 10), num(d.r[4], -5, 60)]; if (!v.includes(null)) this.g.robo.far = { p: V(v[0], v[1], v[2]), yaw: v[3], sp: v[4], at: now }; }
     if (Array.isArray(d.b)) for (const a of d.b.slice(0, this.owner.length)) { if (!Array.isArray(a) || !int(a[0], this.owner.length) || this.owner[a[0]] !== id || !int(a[7], STATES.length)) continue; const v = [num(a[1], -140, 140), num(a[2], -80, 120), num(a[3], -140, 180), num(a[4], -1e4, 1e4), num(a[5], -2, 2), num(a[6], -5, 60)]; if (v.includes(null)) continue; this.seen[a[0]] = { p: V(v[0], v[1], v[2]), yaw: v[3], pitch: v[4], speed: v[5], state: STATES[a[7]], happy: a[8] === 1, at: now }; }
   }
 
@@ -93,11 +94,13 @@ export class Net {
     for (const m of this.mates.values()) { const old = this.clock - m.at > 6, h = m.hero, b = m.mount >= 0 ? g.beasts[m.mount] : null; h.root.visible = m.mark.visible = !m.fresh && !old; h.crown.visible = !!g.paraded; if (m.ship) m.ship.root.visible = !m.fresh && !old && m.mode === 'ship'; if (m.fresh || old) { if (old) m.mount = -1; continue; }
       m.pos.lerp(m.to, damp(11, dt)); m.yaw += wrap(m.ty - m.yaw) * damp(11, dt); if (b) { b.seat(h.root.position); h.root.quaternion.copy(b.root.quaternion); } else { h.root.position.copy(m.pos); h.root.rotation.set(0, m.yaw, m.mode === 'swim' ? m.turn * .3 : 0, 'YXZ'); }
       if (m.mode === 'ship') { const s = m.ship ||= new MotherShip(this.scene); s.mode = 'fly'; s.root.scale.setScalar(1.6); s.root.visible = true; s.pos.copy(m.pos); s.yaw = m.yaw; s.pitch = m.pitch; s.roll = m.turn * .7; s.pose(); s.spin.rotation.y = g.time * .22; s.seat(h.root.position); }
-      h.wet = !!b && (b.o.kind === 'sea' || !!b.o.all) && m.pos.y < -.5; h.update(dt, b || m.mode === 'ship' ? 'ride' : m.mode === 'ride' ? 'idle' : m.mode, m.speed, m.pitch, m.turn);
+      if (m.mode === 'robot') { g.robo.seat(h.root.position); h.root.rotation.set(0, g.robo.yaw, 0); if (this.guest && g.mount === g.robo) this.onEvent.bumped(); }
+      h.wet = !!b && (b.o.kind === 'sea' || !!b.o.all) && m.pos.y < -.5; h.update(dt, b || m.mode === 'ship' || m.mode === 'robot' ? 'ride' : m.mode === 'ride' ? 'idle' : m.mode, m.speed, m.pitch, m.turn);
       const d = h.root.position.distanceTo(g.cam.position), k = clamp(d / 9, 1, 9); m.mark.scale.setScalar(k); m.mark.position.copy(h.root.position); m.mark.position.y += (m.mode === 'swim' ? .8 : 1.55) + k * .22 + Math.sin(g.time * 4) * .06 * k; m.mark.rotation.y = g.time * 2;
       if (b && m.zap && g.lasers && (m.zt = (m.zt || 0) - dt) < 0) { m.zt = .3; b.arm(); (b.bod || b.root).updateWorldMatrix(true, false); for (const q of b.muzzle || []) { t1.copy(q); (b.bod || b.root).localToWorld(t1); lasers.shoot(t1.clone(), t1.clone().addScaledVector(b.dir, 60), .1 + b.rad * .05); } } }
-    this.wait -= dt; if (this.wait > 0 || g.mode === 'title') return; this.wait = RATE; const m = g.mount, mode = m === g.ship ? 5 : m ? 4 : g.swim ? 3 : g.air ? 2 : g.speed > .4 ? 1 : 0, live = g.mode === 'play';
-    this.tell({ t: 's', p: this.id, h: [r2(g.pos.x), r2(g.pos.y), r2(g.pos.z), r2(g.yaw), r2(g.pitch), live ? r2(g.speed) : 0, r2(clamp(g.turn, -1, 1)), mode, m ? g.beasts.indexOf(m) : -1, g.zapT > 0 ? 1 : 0],
+    this.wait -= dt; if (this.wait > 0 || g.mode === 'title') return; this.wait = RATE; const m = g.mount, mode = m === g.robo ? 6 : m === g.ship ? 5 : m ? 4 : g.swim ? 3 : g.air ? 2 : g.speed > .4 ? 1 : 0, live = g.mode === 'play';
+    const q = g.robo, lead = q.state !== 'away' && q.state !== 'drop' && (m === q || (!this.guest && ![...this.mates.values()].some((x) => x.mode === 'robot')));
+    this.tell({ t: 's', p: this.id, ...(lead ? { r: [r2(q.pos.x), r2(q.pos.y), r2(q.pos.z), r2(wrap(q.yaw)), r2(q.speed)] } : {}), h: [r2(g.pos.x), r2(g.pos.y), r2(g.pos.z), r2(g.yaw), r2(g.pitch), live ? r2(g.speed) : 0, r2(clamp(g.turn, -1, 1)), mode, m ? g.beasts.indexOf(m) : -1, g.zapT > 0 ? 1 : 0],
       b: g.beasts.flatMap((b, i) => (this.owner[i] !== this.id ? [] : [[i, r2(b.pos.x), r2(b.pos.y), r2(b.pos.z), r2(wrap(b.yaw)), r2(clamp(b.pitch, -1.5, 1.5)), r2(b.speed), Math.max(0, STATES.indexOf(b.state)), b.happy > 0 ? 1 : 0]])) });
   }
   nearest() { let best = null, d = 1e9; for (const m of this.mates.values()) if (!m.fresh) { const k = m.pos.distanceTo(this.g.pos); if (k < d) { d = k; best = m; } } return best; }
