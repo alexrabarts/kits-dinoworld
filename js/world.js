@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { rng, noise, fbm, smooth, lerp, clamp, V, blob, tint, merge, rod, ball, cone, tube } from './geo.js';
 import { uw, U, WATER, NOISE } from './water.js';
 
-export const REX = V(62, 0, -84), MEG = V(0, 0, 128), TEMPLE = V(28, 0, -100), START = V(-6, 0, -22);
+export const REX = V(62, 0, -84), MEG = V(0, 0, 128), TEMPLE = V(28, 0, -100), CAVE = V(-38, 0, -112), START = V(-6, 0, -22);
 export const ISLES = [V(58, 0, 82), V(-66, 0, 96)];
 const R = rng(77), TAU = Math.PI * 2;
 const PAL = [[1, .16, .22], [1, .38, .1], [1, .3, .55], [.55, .16, .85], [.95, .7, .15], [.1, .7, .62], [.95, .5, .5]];
@@ -15,10 +15,11 @@ function frond(len, wide, droop, pairs, col, tip = col) {
     for (const k of [-1, 1]) tri([a, s * .5], [b, s * .5], [[k * w, e[1] - w * .22, e[2]], .5 + s * .5]); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); return g;
 }
+const nearCave = (x, z, r) => Math.hypot(x - CAVE.x, z - CAVE.z) < r;
 export class World {
   constructor(scene) {
     this.scene = scene; this.rocks = []; this.trees = [];
-    this.terrain(); this.boulders(); this.forest(); this.coral(); this.kelp(); this.eggs(); this.jellies(); this.motes(); this.volcano(); this.grass();
+    this.terrain(); this.boulders(); this.forest(); this.coral(); this.kelp(); this.eggs(); this.jellies(); this.motes(); this.volcano(); this.grass(); this.trees = this.trees.filter((t) => !nearCave(t.x, t.z, 12)); this.rocks = this.rocks.filter((r) => !nearCave(r.p.x, r.p.z, 11 + Math.min(3, r.r)));
   }
   grass() { // One patch of blades follows the camera and wraps round it, so there is grass wherever you look.
     const S = 44, n = matchMedia('(pointer:coarse)').matches ? 7000 : 15000, pos = [], col = [], nor = []; for (let i = 0; i < 6; i++) { const a = i * 1.05 + R(), h = .16 + R() * .2, w = .017, x = (R() - .5) * .26, z = (R() - .5) * .26, l = .05 + R() * .09, c = Math.cos(a), s = Math.sin(a); for (const [q, y, k] of [[-1, 0, 0], [1, 0, 0], [0, 1, 1]]) { pos.push(x + c * w * q + s * l * k, y * h, z - s * w * q + c * l * k); nor.push(0, 1, 0); const b = .5 + k * .75; col.push(.2 * b, .3 * b, .05 * b); } }
@@ -40,7 +41,7 @@ export class World {
   }
   // Instances are split into blocks, and into land and sea, so that only near blocks in view are drawn.
   put(g, mat, list, shadow = true, far = 260) {
-    const cells = new Map(), o = new THREE.Object3D(), c = new THREE.Color(); for (const e of list) { if (!e.s) continue; const k = list.length < 40 ? 0 : `${Math.floor(e.p.x / 58)},${Math.floor(e.p.z / 58)},${e.p.y < 0}`; cells.has(k) ? cells.get(k).push(e) : cells.set(k, [e]); } let m;
+    const cells = new Map(), o = new THREE.Object3D(), c = new THREE.Color(); for (const e of list) { if (!e.s || nearCave(e.p.x, e.p.z, 11 + Math.min(3, e.s))) continue; const k = list.length < 40 ? 0 : `${Math.floor(e.p.x / 58)},${Math.floor(e.p.z / 58)},${e.p.y < 0}`; cells.has(k) ? cells.get(k).push(e) : cells.set(k, [e]); } let m;
     for (const l of cells.values()) { m = new THREE.InstancedMesh(g, mat, l.length);
       l.forEach((e, i) => { o.position.copy(e.p); o.rotation.set(e.rx || 0, e.ry || 0, e.rz || 0); o.scale.set(e.s * (e.sx || 1), e.s * (e.sy || 1), e.s * (e.sx || 1)); o.updateMatrix(); m.setMatrixAt(i, o.matrix); m.setColorAt(i, c.setRGB(...(e.c || [1, 1, 1]))); });
       m.castShadow = shadow; m.receiveShadow = true; m.computeBoundingSphere(); this.scene.add(m); (this.blocks ||= []).push({ m, far, sea: l[0].p.y < 0, any: cells.size === 1 && l.some((e) => e.p.y >= 0) }); }

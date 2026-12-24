@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { tube, skinAt, foil, merge, ball, cone, rod, tint, clamp, lerp, smooth, damp, V, fbm } from './geo.js';
 import { uw } from './water.js';
 import { Shark } from './shark.js';
-import { REX, MEG } from './world.js';
+import { REX, MEG, CAVE } from './world.js';
 
 const GUM = [.42, .07, .08], TOOTH = [.95, .92, .8], CLAW = [.12, .1, .08], TAU = Math.PI * 2;
 const painter = (c) => (p, s, t, m) => {
@@ -95,8 +95,14 @@ export const SPECIES = {
   cretoxyrhina: { name: 'Cretoxyrhina', kind: 'sea', shark: { top: [.13, .15, .17], mid: [.32, .33, .33] }, fact: 'This real shark swam with the sea reptiles. Its teeth sliced like knives.', len: 7, rad: .85, sp: 5, run: 24, feeds: 2, ride: [.88, .3], roar: .9, home: [-92, 84], n: 2, depth: -11, hunt: 22, lunge: 23, hero: 1.1 },
   megalodon: { name: 'Megalodon', kind: 'sea', boss: 1, shark: { top: [.1, .13, .16], mid: [.24, .29, .32], belly: [.8, .82, .8] }, wide: 1.25, fact: 'The biggest shark ever! It really lived long after the dinosaurs. It time travelled here for you.', len: 16, rad: 2.1, sp: 5, run: 29, feeds: 4, ride: [2.35, 1.1], roar: .38, home: [MEG.x, MEG.z], n: 1, depth: -15, hunt: 38, lunge: 30, hero: 2.7 },
 };
-export const KEYS = Object.keys(SPECIES), GENTLE = KEYS.filter((k) => !SPECIES[k].hunt);
+export const BABY = 'kitosaurus', KEYS = Object.keys(SPECIES), GENTLE = KEYS.filter((k) => !SPECIES[k].hunt);
 
+// The secret friend is not in KEYS, so it does not count towards the 16 in the book. It walks, swims and flies.
+SPECIES[BABY] = { name: 'Kitosaurus', kind: 'air', all: 1, fact: 'Nobody has ever seen one before! It can run, swim and fly.', len: 5.4, rad: .95, sp: 4, run: 27, feeds: 3, ride: [1.95, .1], roar: 1.5, home: [CAVE.x, CAVE.z + 9], n: 0,
+  c: { top: [.1, .22, .72], mid: [.12, .62, .78], belly: [1, .82, .42], mark: [.95, .28, .55], pat: 'spot', f: 2 }, body: [[1.3, 1.3, .4, .5], [.6, 1.36, .66, .74], [-.4, 1.34, .7, .76], [-1.3, 1.22, .42, .48], [-2.3, 1.05, .2, .24], [-3.4, 1.05, .03, .04]],
+  neck: { at: [1.5, 1.05], keys: [[0, 0, .38, .46], [.35, .5, .29, .34], [.55, .95, .4, .42], [.95, 1.02, .42, .4], [1.35, .88, .27, .26], [1.62, .82, .06, .07]] }, eye: [.35, 1.12, .98, .12], wings: 1, wingAt: [.42, 1.85, .35], wingK: .62, wingC: [[.95, .45, .7], [1, .75, .35], [.16, .3, .75]],
+  legs: both((s) => [{ x: s * .42, z: -.75, H: 1.25, L: [.5, .5], A: [-.25, .38], r: [.36, .2, .16], fh: .12, toes: 3, foot: .24 }, { x: s * .4, z: .85, H: 1.2, L: [.5, .5], A: [.22, -.3], r: [.28, .17, .14], fh: .12, toes: 3, foot: .22 }]),
+  extra: (N, pt, B, o) => { const g = [1.3, .85, .2]; N.push(...both((s) => horn([[s * .2, 1.32, .72], [s * .3, 1.62, .62], [s * .3, 1.86, .42]], .085, g)), foil([0, 1.35, .95], [0, 1.2, .45], [0, 1.85, .5], [0, 1.6, .15], .03, [1, 0, 0], [.95, .28, .55], [1, .8, .3], .3)); for (let i = 0; i < 9; i++) { const q = skinAt(o.body, .5 - i * .42, Math.PI / 2); if (i !== 1 && i !== 2) B.push(cone(.1 * (1.2 - i * .09), .34 * (1.2 - i * .08), q.add(V(0, -.04, 0)), V(0, 1, -.5), i % 2 ? g : [.95, .28, .55], 6)); } B.push(tint(new THREE.OctahedronGeometry(.24, 0).scale(.45, 1, 1.5).translate(0, 1.07, -3.5), 1, .75, .3)); } };
 const VP = 'uniform float uPh,uAmp,uZ,uK;', SWAY = '{float b=max(0.,uZ-position.z);transformed.x+=sin(uPh+position.z*uK)*uAmp*b*b;}';
 const FP = 'uniform float uHappy,uHit,uS;';
 const cache = {};
@@ -115,7 +121,7 @@ function models(key) {
     if (g.arm) for (const a of [-.35, .35]) ft.push(rod(V(0, w, 0), V(a * w * 2.4, -w * 1.3, w * .8), w * .5, w * .32, o.c.mid, 7), cone(w * .3, w * 2, V(a * w * 2.4, -w * 1.3, w * .8), V(a * .4, -1, .5), CLAW, 6));
     return { ...g, seg, ft: ft.length ? merge(ft) : null }; });
   const flips = (o.flip || []).flatMap(([x, y, z, L, w]) => both((s) => ({ s, at: V(s * x, y, z), g: foil([0, 0, w * .5], [0, 0, -w * .5], [s * L, 0, -w * .75], [s * L * .94, 0, -w * 1.05], .09, [0, 1, 0], o.c.mid, o.c.top, .45) })));
-  let wing = null; if (o.wings) { const w = [.72, .5, .33], e = [.4, .22, .14]; wing = [-1, 1].map((s) => ({ s, a: merge([foil([0, 0, .5], [0, -.02, -1], [s * 2.3, 0, .75], [s * 2.3, 0, -.55], .02, [0, 1, 0], w, w, .05), rod(V(0, 0, .5), V(s * 2.3, 0, .75), .1, .06, e, 8)]), b: merge([foil([0, 0, .75], [0, 0, -.55], [s * 3.4, 0, -.35], [s * 3.2, 0, -.5], .015, [0, 1, 0], w, e, .5), rod(V(0, 0, .75), V(s * 1.9, 0, .55), .06, .04, e, 7), rod(V(s * 1.9, 0, .55), V(s * 3.4, 0, -.35), .04, .012, e, 7)]) })); }
+  let wing = null; if (o.wings) { const [w, W2, e] = o.wingC || [[.72, .5, .33], [.72, .5, .33], [.4, .22, .14]]; wing = [-1, 1].map((s) => ({ s, a: merge([foil([0, 0, .5], [0, -.02, -1], [s * 2.3, 0, .75], [s * 2.3, 0, -.55], .02, [0, 1, 0], w, W2, .05), rod(V(0, 0, .5), V(s * 2.3, 0, .75), .1, .06, e, 8)]), b: merge([foil([0, 0, .75], [0, 0, -.55], [s * 3.4, 0, -.35], [s * 3.2, 0, -.5], .015, [0, 1, 0], W2, o.wingC ? w : e, .5), rod(V(0, 0, .75), V(s * 1.9, 0, .55), .06, .04, e, 7), rod(V(s * 1.9, 0, .55), V(s * 3.4, 0, -.35), .04, .012, e, 7)]) })); }
   return cache[key] = { B: merge(B), N: merge(N), J: J.length ? merge(J) : null, legs, flips, wing };
 }
 
@@ -136,7 +142,7 @@ export class Beast {
       if (m.J) { this.jaw = new THREE.Group(); this.jaw.position.set(0, ...o.jaw.at); this.neck.add(this.jaw); add(m.J, this.jaw); }
       this.legs = m.legs.map((g, i) => { const gs = []; let p = new THREE.Group(); p.position.set(g.x, g.H, g.z); this.bod.add(p); g.seg.forEach((s, j) => { gs.push(p); add(s.g, p); const n = new THREE.Group(); n.position.y = -s.l; p.add(n); p = n; }); if (g.ft) add(g.ft, p); gs.push(p); return { ...g, gs, ph: g.arm ? 0 : m.legs.filter((x) => !x.arm).length > 2 ? [0, Math.PI * .5, Math.PI, Math.PI * 1.5][i % 4] : (g.x > 0 ? 0 : Math.PI) }; });
       this.flips = m.flips.map((f) => { const p = new THREE.Group(); p.position.copy(f.at); this.bod.add(p); add(f.g, p); return { p, s: f.s, z: f.at.z }; });
-      if (m.wing) this.wings = m.wing.map((w) => { const a = new THREE.Group(), b = new THREE.Group(); a.position.set(w.s * .2, .1, 0); b.position.set(w.s * 2.3, 0, 0); this.bod.add(a); a.add(b); add(w.a, a); add(w.b, b); return { a, b, s: w.s }; });
+      if (m.wing) this.wings = m.wing.map((w) => { const a = new THREE.Group(), b = new THREE.Group(); const at = o.wingAt || [.2, .1, 0]; a.position.set(w.s * at[0], at[1], at[2]); a.scale.setScalar(o.wingK || 1); b.position.set(w.s * 2.3, 0, 0); this.bod.add(a); a.add(b); add(w.a, a); add(w.b, b); return { a, b, s: w.s }; });
     }
     if (o.hunt) { this.stars = new THREE.Group(); const r = .5 + this.rad * .9; for (let i = 0; i < 5; i++) { const s = new THREE.Mesh(new THREE.OctahedronGeometry(.12 + this.rad * .16), new THREE.MeshBasicMaterial({ color: new THREE.Color(3, 2.2, .4) })); const a = i / 5 * TAU; s.position.set(Math.cos(a) * r, 0, Math.sin(a) * r); this.stars.add(s); } scene.add(this.stars); this.stars.visible = false; }
     this.sync(0);
@@ -158,7 +164,14 @@ export class Beast {
     if (!land) this.pitch += (clamp(Math.asin(clamp(a1.y / L, -1, 1)), -.7, .7) - this.pitch) * damp(2, dt);
     this.speed += (sp * (Math.abs(d) > 1.6 && land ? .35 : 1) - this.speed) * damp(4, dt); return L;
   }
+  size(k) { this.k = k; this.root.scale.setScalar(k); this.rad = this.o.rad * k; }
+  trail(dt, g) { // The secret friend follows the hero anywhere: on foot, in the water and in the air.
+    const w = g.world, away = g.pos.distanceTo(this.pos), high = g.pos.y > Math.max(w.height(g.pos.x, g.pos.z), 0) + 3 || g.pos.y < -1; this.t += dt; if (away > 75) { this.pos.set(g.pos.x - Math.sin(g.yaw) * 14, g.pos.y + 1, g.pos.z - Math.cos(g.yaw) * 14); }
+    const gap = 5.5 + (g.mount ? g.mount.rad * 2.5 : 0); a2.copy(g.pos); if (g.mount) { a2.x -= Math.cos(g.yaw) * (4 + g.mount.rad * 2); a2.z += Math.sin(g.yaw) * (4 + g.mount.rad * 2); } this.steer(a2, this.happy > 0 || away < gap ? 0 : Math.min(30, 3 + (away - gap) * 1.7), 3.2, dt); if (away < gap) this.pitch *= Math.exp(-dt * 5);
+    if (!high) { this.pitch *= Math.exp(-dt * 6); this.pos.y += (Math.max(w.height(this.pos.x, this.pos.z), -.5) - this.pos.y) * damp(4, dt); } this.move(dt, g); this.pose(dt, g, this.happy > 0 ? .5 : 0, away < 9 ? 1 : 0);
+  }
   update(dt, g) { // AI for an animal that nobody is riding
+    if (this.o.all) return this.trail(dt, g);
     const o = this.o, w = g.world, land = o.kind === 'land'; this.t += dt; this.sleep -= dt; const h = this.dist(g.pos), calm = this.friend || !o.hunt; let open = 0, look = 0, dizzy = 0;
     const same = land ? !g.swim && !(g.mount && g.mount.o.kind !== 'land') : g.swim || g.mount?.o.kind === 'sea';
     if (this.state === 'dead') return;
@@ -185,20 +198,23 @@ export class Beast {
     this.pos.x = clamp(this.pos.x, -126, 126); this.pos.z = clamp(this.pos.z, -128, 166);
     if (land) { if (!(this.push > 0)) w.collide(this.pos, this.rad * .55, true); const y = w.height(this.pos.x, this.pos.z), min = o.wade ? -2 : -.5; if (y < min) { this.pos.z -= dt * 9 * Math.min(3, min - y + .4); } this.pos.y = Math.max(w.height(this.pos.x, this.pos.z), min); this.pitch = 0; }
     else if (o.kind === 'sea') { w.collide(this.pos, this.rad * .7); const y = w.height(this.pos.x, this.pos.z); if (y > -this.rad * 2 - 1) this.pos.z += dt * 12 * (this.pos.z < 60 ? 1 : 0) || 0; this.pos.y = Math.min(-this.rad * .55, Math.max(this.pos.y, y + this.rad * .9)); }
+    else if (o.all) this.pos.y = clamp(this.pos.y, w.height(this.pos.x, this.pos.z), 70);
     else this.pos.y = clamp(this.pos.y, Math.max(0, w.height(this.pos.x, this.pos.z)) + 1.6, 70);
   }
   pose(dt, g, open = 0, look = 0) {
-    const o = this.o, u = this.u, sp = this.speed, land = o.kind === 'land'; this.open += (open - this.open) * damp(10, dt); this.look += (look - this.look) * damp(3, dt); this.u.uHappy.value += ((this.happy > 0 ? 1 : 0) - this.u.uHappy.value) * damp(5, dt); u.uHit.value += ((this.dizzy ? 1 : 0) - u.uHit.value) * damp(6, dt);
+    if (this.o.all) this.low = this.pos.y > -.6 && this.pos.y < g.world.height(this.pos.x, this.pos.z) + .35;
+    const o = this.o, u = this.u, sp = this.speed, land = o.kind === 'land' || !!this.low; this.open += (open - this.open) * damp(10, dt); this.look += (look - this.look) * damp(3, dt); this.u.uHappy.value += ((this.happy > 0 ? 1 : 0) - this.u.uHappy.value) * damp(5, dt); u.uHit.value += ((this.dizzy ? 1 : 0) - u.uHit.value) * damp(6, dt);
     if (this.sh) { this.sh.gape = Math.max(this.open, this.happy > 0 ? .5 : .05); this.sh.update(dt, sp * .5, -this.roll * 2); this.sh.u.uHit.value = this.dizzy ? .1 + .06 * Math.sin(this.ph * 9) : 0; if (this.gold) this.sh.u.uGold.value = Math.min(1, this.sh.u.uGold.value + dt * .6); this.ph += dt; }
     else {
-      const st = o.legs[0]?.H ? o.legs[0].H * this.k * 1.5 : 1; this.ph += dt * (land ? sp / st * 2.1 : 1.2 + sp * .16); u.uPh.value += dt * (land ? 1.3 + sp * .25 : 1.6 + sp * .3); const run = clamp(sp / (st * 2.4)), A = clamp(sp / st * 1.6, 0, 1) * (.42 + run * .22), T = g.time || 0;
+      const st = o.legs[0]?.H ? o.legs[0].H * this.k * 1.5 : 1; this.ph += dt * (land ? sp / st * 2.1 : 1.2 + sp * .16); u.uPh.value += dt * (land ? 1.3 + sp * .25 : 1.6 + sp * .3); const run = clamp(sp / (st * 2.4)), A = clamp(sp / st * 1.6, 0, 1) * (.42 + run * .22) * (land ? 1 : .25), T = g.time || 0;
       for (const L of this.legs) { if (L.arm) { L.gs[0].rotation.x = L.A[0] + Math.sin(T * 2 + this.ph * .3) * .08 - run * .3; L.gs[1].rotation.x = L.A[1]; continue; } const f = this.ph + L.ph, sw = Math.sin(f) * A, li = Math.max(0, Math.cos(f)) * A; let sum = 0; L.A.forEach((a, i) => { const r = a + (i === 0 ? -sw * 1.05 - li * .5 : i === 1 ? li * 1.5 * (L.A.length > 2 || L.z <= 0 ? 1 : -1) : -li * .7); L.gs[i].rotation.x = r; sum += r; }); L.gs[L.A.length].rotation.x = -sum + li * .7; }
       const b = land ? Math.abs(Math.sin(this.ph)) * A * st * .055 : 0, hop = this.happy > 0 && land ? Math.abs(Math.sin(this.happy * 7)) * st * .1 : 0; this.bod.position.y = b + hop + Math.sin(T * 1.4 + this.yaw) * .01 * st;
       const graze = land && !o.hunt && !this.ridden && this.look < .3 && sp < .4 && this.happy <= 0 ? 1 : 0; this.gz = (this.gz || 0) + (graze - (this.gz || 0)) * damp(1.3, dt); let ny = 0; if (this.look > .02 && !this.ridden) { ny = Math.atan2(g.pos.x - this.pos.x, g.pos.z - this.pos.z) - this.yaw; ny = clamp(Math.atan2(Math.sin(ny), Math.cos(ny)), -.9, .9) * this.look; }
       this.neck.rotation.set(this.gz * (key3(this.key)) + Math.sin(T * 1.1 + this.homeP.x) * .035 + Math.sin(this.ph * 2) * A * .05 - this.open * .16 + (this.dizzy ? .2 + Math.sin(this.t * 4) * .08 : 0), ny + (this.dizzy ? Math.sin(this.t * 3) * .25 : land ? 0 : Math.sin(u.uPh.value) * .05), 0, 'YXZ');
       if (this.jaw) this.jaw.rotation.x = .02 + this.open * .55;
       for (const f of this.flips) { const q = T * (1.5 + sp * .1) + (f.z < 0 ? 1.6 : 0); f.p.rotation.set(Math.cos(q) * .28, 0, f.s * (Math.sin(q) * .42 - .15)); }
-      if (this.wings) { this.flap = (this.flap || 0) + dt * (this.pitch > .05 || sp > 14 ? 5.5 : 2.6); for (const q of this.wings) { q.a.rotation.z = q.s * (Math.sin(this.flap) * .38 + .1); q.b.rotation.z = q.s * (Math.sin(this.flap - .9) * .42 - .08); } }
+      if (this.wings && this.low && !(this.happy > 0)) for (const q of this.wings) { q.a.rotation.z += (q.s * 1.05 - q.a.rotation.z) * damp(6, dt); q.b.rotation.z += (-q.s * 2.1 - q.b.rotation.z) * damp(6, dt); }
+      else if (this.wings) { this.flap = (this.flap || 0) + dt * (this.pitch > .05 || sp > 14 ? 5.5 : 2.6); for (const q of this.wings) { q.a.rotation.z = q.s * (Math.sin(this.flap) * .38 + .1); q.b.rotation.z = q.s * (Math.sin(this.flap - .9) * .42 - .08); } }
     }
     this.sync(dt); if (this.stars) { this.stars.visible = !!this.dizzy; if (this.dizzy) { this.stars.rotation.y += dt * 4; this.stars.position.copy(this.mouth); this.stars.position.y = Math.max(this.stars.position.y, this.pos.y + (this.o.shark ? 1 : 0)) + this.rad * 1.3 + .4; } }
   }

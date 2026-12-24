@@ -57,7 +57,7 @@ body::before,body::after{content:"";position:fixed;z-index:1;left:0;right:0;heig
 @media(prefers-reduced-motion:reduce){*,::before,::after{animation-duration:.01s!important;transition-duration:.01s!important}}
 
 #zap{right:max(136px,calc(env(safe-area-inset-right,0px) + 116px));background:#3fe0dc;box-shadow:0 6px 0 #14837f;color:#04312f}#zap:active{box-shadow:0 1px 0 #14837f}
-#acts{position:fixed;left:50%;bottom:118px;transform:translateX(-50%);display:flex;gap:10px;z-index:3}body:not(.playing) #acts,.cine #acts{display:none}
+#acts{position:fixed;left:50%;bottom:118px;transform:translateX(-50%);display:flex;gap:10px;z-index:3}body:not(.playing) #acts,.cine:not(.show) #acts{display:none}.show #off{display:none}
 #acts button{display:flex;align-items:center;gap:10px;font-size:20px;white-space:nowrap;padding:12px 22px;border-radius:99px;background:#fff6df;color:#40210a;box-shadow:0 5px 0 #c9a466}#acts button:active{transform:translateY(4px);box-shadow:0 1px 0 #c9a466}#acts .no{background:#2a1a12d9;color:var(--foam);box-shadow:none}#off{background:#2a1a12b8!important;color:var(--foam)!important;box-shadow:none!important}
 kbd{font:inherit;font-size:16px;line-height:26px;min-width:28px;text-align:center;border-radius:7px;background:#40210a;color:#fff6df}#off kbd{background:#fff6df;color:#40210a}
 #book{background:#241208d9;gap:14px;z-index:5;justify-content:flex-start;padding-top:max(20px,env(safe-area-inset-top,0px))}#book h2{font-size:clamp(32px,5vw,54px)}
@@ -91,3 +91,5 @@ html,body{touch-action:none;-webkit-touch-callout:none;-webkit-tap-highlight-col
 #fr-in{font:inherit;font-size:32px;letter-spacing:.16em;text-align:center;text-transform:uppercase;width:8.2em;max-width:100%;min-height:64px;border:0;border-radius:18px;background:#fff6df;color:#40210a;user-select:text;-webkit-user-select:text;touch-action:auto}
 #fr-code{font-family:"Lilita One","Arial Rounded MT Bold",system-ui,sans-serif;font-weight:400;font-size:clamp(54px,11vw,110px);line-height:1;letter-spacing:.1em;margin-right:-.1em;color:var(--sun);text-shadow:0 4px 0 #8a3b12;user-select:text;-webkit-user-select:text}
 @media(max-height:560px){#friends{justify-content:flex-start}}
+
+#cards .wide{grid-column:1/-1;margin:0;justify-self:center}

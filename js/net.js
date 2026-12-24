@@ -7,12 +7,13 @@
 import * as THREE from 'three';
 import { Hero } from './hero.js';
 import { V, clamp, damp } from './geo.js';
+import { MotherShip } from './alien.js';
 
 const LIB = 'https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js', SRI = 'sha384-x0YgkOr/3UOZP2CRDxGW9e0Q+2Qjyr3uJrm4xU32Y7ZCNAo7Cc7bjhrZMi/dwczu';
 const ROOM = 'kits-dinoworld-', ABC = 'BCDFGHJKLMNPQRSTVWXZ', SIZE = 6, MAX = 2, RATE = 1 / 12, STALE = 2.5;
-const STATES = ['roam', 'stalk', 'aim', 'lunge', 'tired'], MODES = ['idle', 'run', 'air', 'swim', 'ride'];
-// Tunic, hair and marker colours, so players can tell each other apart. Player 0 is Kit.
-export const LOOKS = [[[1, 1, 1], [1, 1, 1], 0xffd23f], [[1.25, .45, .4], [.42, .3, .26], 0xff5d47], [[.45, .8, 1.5], [.2, .17, .17], 0x4fc3ff], [[.6, 1.25, .5], [1.05, .5, .3], 0x8fdc5a]];
+const STATES = ['roam', 'stalk', 'aim', 'lunge', 'tired'], MODES = ['idle', 'run', 'air', 'swim', 'ride', 'ship'];
+// Shirt, hair and marker colours, so players can tell each other apart. Player 0 is Kit.
+export const LOOKS = [[[1, 1, 1], [1, 1, 1], 0xffd23f], [[2.6, .4, .8], [.42, .3, .26], 0xff5d47], [[.4, .8, 5], [.2, .17, .17], 0x4fc3ff], [[.6, 1.25, .5], [1.05, .5, .3], 0x8fdc5a]];
 const num = (v, a, b) => (Number.isFinite(v) ? clamp(v, a, b) : null), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), r2 = (v) => Math.round(v * 100) / 100, int = (v, n) => Number.isInteger(v) && v >= 0 && v < n;
 export const tidy = (s) => String(s || '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, SIZE);
 
@@ -43,7 +44,7 @@ export class Net {
       c.send({ t: 'w', id, d: this.onEvent.pack(), o: this.owner }); this.mate(id); });
   }
   lost() { if (!this.on) return; this.on = false; this.onEvent.lost(); }
-  drop(id) { const m = this.mates.get(id); if (!m) return; this.mates.delete(id); m.hero.remove(); this.scene.remove(m.mark); this.owner.forEach((o, i) => { if (o === id) this.settle(i); }); this.onEvent.left(this.count); }
+  drop(id) { const m = this.mates.get(id); if (!m) return; this.mates.delete(id); m.hero.remove(); this.scene.remove(m.mark); if (m.ship) this.scene.remove(m.ship.root, m.ship.beam); this.owner.forEach((o, i) => { if (o === id) this.settle(i); }); this.onEvent.left(this.count); }
   mate(id) { // the hero of another player
     let m = this.mates.get(id); if (m) return m; const look = LOOKS[id], hero = new Hero(this.scene); hero.dress(look); hero.root.visible = false;
     const mark = new THREE.Mesh(new THREE.ConeGeometry(.16, .3, 4).rotateX(Math.PI), new THREE.MeshBasicMaterial({ color: look[2], depthTest: false, transparent: true, fog: false })); mark.renderOrder = 9; mark.visible = false; this.scene.add(mark);
@@ -88,13 +89,14 @@ export class Net {
 
   // ---------- Every frame ----------
   update(dt, lasers) {
-    if (!this.on) return; const g = this.g; this.clock += dt; if (g.mount && this.owner[g.beasts.indexOf(g.mount)] !== this.id) this.onEvent.bumped();
-    for (const m of this.mates.values()) { const old = this.clock - m.at > 6, h = m.hero, b = m.mount >= 0 ? g.beasts[m.mount] : null; h.root.visible = m.mark.visible = !m.fresh && !old; if (m.fresh || old) { if (old) m.mount = -1; continue; }
+    if (!this.on) return; const g = this.g; this.clock += dt; const at = g.beasts.indexOf(g.mount); if (at >= 0 && this.owner[at] !== this.id) this.onEvent.bumped();
+    for (const m of this.mates.values()) { const old = this.clock - m.at > 6, h = m.hero, b = m.mount >= 0 ? g.beasts[m.mount] : null; h.root.visible = m.mark.visible = !m.fresh && !old; h.crown.visible = !!g.paraded; if (m.ship) m.ship.root.visible = !m.fresh && !old && m.mode === 'ship'; if (m.fresh || old) { if (old) m.mount = -1; continue; }
       m.pos.lerp(m.to, damp(11, dt)); m.yaw += wrap(m.ty - m.yaw) * damp(11, dt); if (b) { b.seat(h.root.position); h.root.quaternion.copy(b.root.quaternion); } else { h.root.position.copy(m.pos); h.root.rotation.set(0, m.yaw, m.mode === 'swim' ? m.turn * .3 : 0, 'YXZ'); }
-      h.wet = b?.o.kind === 'sea' && m.pos.y < -.5; h.update(dt, b ? 'ride' : m.mode === 'ride' ? 'idle' : m.mode, m.speed, m.pitch, m.turn);
+      if (m.mode === 'ship') { const s = m.ship ||= new MotherShip(this.scene); s.mode = 'fly'; s.root.scale.setScalar(1.6); s.root.visible = true; s.pos.copy(m.pos); s.yaw = m.yaw; s.pitch = m.pitch; s.roll = m.turn * .7; s.pose(); s.spin.rotation.y = g.time * .22; s.seat(h.root.position); }
+      h.wet = !!b && (b.o.kind === 'sea' || !!b.o.all) && m.pos.y < -.5; h.update(dt, b || m.mode === 'ship' ? 'ride' : m.mode === 'ride' ? 'idle' : m.mode, m.speed, m.pitch, m.turn);
       const d = h.root.position.distanceTo(g.cam.position), k = clamp(d / 9, 1, 9); m.mark.scale.setScalar(k); m.mark.position.copy(h.root.position); m.mark.position.y += (m.mode === 'swim' ? .8 : 1.55) + k * .22 + Math.sin(g.time * 4) * .06 * k; m.mark.rotation.y = g.time * 2;
       if (b && m.zap && g.lasers && (m.zt = (m.zt || 0) - dt) < 0) { m.zt = .3; b.arm(); (b.bod || b.root).updateWorldMatrix(true, false); for (const q of b.muzzle || []) { t1.copy(q); (b.bod || b.root).localToWorld(t1); lasers.shoot(t1.clone(), t1.clone().addScaledVector(b.dir, 60), .1 + b.rad * .05); } } }
-    this.wait -= dt; if (this.wait > 0 || g.mode === 'title') return; this.wait = RATE; const m = g.mount, mode = m ? 4 : g.swim ? 3 : g.air ? 2 : g.speed > .4 ? 1 : 0, live = g.mode === 'play';
+    this.wait -= dt; if (this.wait > 0 || g.mode === 'title') return; this.wait = RATE; const m = g.mount, mode = m === g.ship ? 5 : m ? 4 : g.swim ? 3 : g.air ? 2 : g.speed > .4 ? 1 : 0, live = g.mode === 'play';
     this.tell({ t: 's', p: this.id, h: [r2(g.pos.x), r2(g.pos.y), r2(g.pos.z), r2(g.yaw), r2(g.pitch), live ? r2(g.speed) : 0, r2(clamp(g.turn, -1, 1)), mode, m ? g.beasts.indexOf(m) : -1, g.zapT > 0 ? 1 : 0],
       b: g.beasts.flatMap((b, i) => (this.owner[i] !== this.id ? [] : [[i, r2(b.pos.x), r2(b.pos.y), r2(b.pos.z), r2(wrap(b.yaw)), r2(clamp(b.pitch, -1.5, 1.5)), r2(b.speed), Math.max(0, STATES.indexOf(b.state)), b.happy > 0 ? 1 : 0]])) });
   }

@@ -38,9 +38,21 @@ export class MotherShip {
   constructor(scene) {
     const l = [tint(new THREE.LatheGeometry([[0, -1.1], [1.2, -1.15], [1.5, -.85], [3.4, -.45], [5.4, 0], [5.5, .14], [3.6, .55], [2.1, .95], [1.9, 1]].map((p) => new THREE.Vector2(...p)), 96), (x, y, z) => { const k = .7 + .3 * (Math.cos(Math.atan2(z, x) * 32) > .2) - (Math.hypot(x, z) % .55 < .05 ? .3 : 0); return MT.map((v) => v * k); }), tint(new THREE.TorusGeometry(1.35, .1, 8, 60).rotateX(Math.PI / 2).translate(0, -1, 0), ...CY), tint(new THREE.TorusGeometry(3.4, .05, 8, 90).rotateX(Math.PI / 2).translate(0, -.46, 0), ...CY)];
     for (let i = 0; i < 30; i++) { const a = i / 30 * TAU; l.push(ball(.1, Math.cos(a) * 5.45, .06, Math.sin(a) * 5.45, i % 3 ? CY : [2.8, 1.6, .3], 8)); if (i % 3 === 0) l.push(rod(V(Math.cos(a) * 1.6, -.9, Math.sin(a) * 1.6), V(Math.cos(a) * 4.6, -.24, Math.sin(a) * 4.6), .09, .05, [.2, .23, .28], 6)); }
-    this.root = new THREE.Group(); this.root.scale.setScalar(5.5); this.root.visible = false; scene.add(this.root); this.root.add(new THREE.Mesh(merge(l), uw(new THREE.MeshStandardMaterial({ vertexColors: true, metalness: .6, roughness: .32 }), glow())), new THREE.Mesh(new THREE.SphereGeometry(1.95, 36, 18, 0, TAU, 0, Math.PI / 2).translate(0, .95, 0), new THREE.MeshPhysicalMaterial({ color: 0x7dffd8, emissive: 0x18c9a4, transparent: true, opacity: .55, roughness: .05, depthWrite: false })));
-    this.pos = this.root.position; this.k = 0; this.home = V(6, 78, -40); }
-  update(dt, t, on) { this.root.visible = on; if (!on) { this.k = 0; return; } this.k = Math.min(1, this.k + dt / 4.5); const e = 1 - Math.pow(1 - this.k, 3); this.pos.set(this.home.x + (1 - e) * 90, this.home.y + (1 - e) * 190 + Math.sin(t * .5) * 1.5, this.home.z - (1 - e) * 260); this.root.rotation.set(Math.sin(t * .3) * .05, t * .22, Math.cos(t * .37) * .05); }
+    this.root = new THREE.Group(); this.root.scale.setScalar(5.5); this.root.visible = false; scene.add(this.root); const spin = this.spin = new THREE.Group(); this.root.add(spin); spin.add(new THREE.Mesh(merge(l), uw(new THREE.MeshStandardMaterial({ vertexColors: true, metalness: .6, roughness: .32 }), glow())), new THREE.Mesh(new THREE.SphereGeometry(1.95, 36, 18, 0, TAU, 0, Math.PI / 2).translate(0, .95, 0), new THREE.MeshPhysicalMaterial({ color: 0x7dffd8, emissive: 0x18c9a4, transparent: true, opacity: .2, roughness: .05, depthWrite: false })));
+    this.pos = this.root.position; this.in = 0; this.home = V(6, 78, -40); this.mode = 'sky'; this.pad = V(); this.beam = column(1, 1, 1.7, .5, .5); this.beam.renderOrder = 4; this.beam.visible = false; scene.add(this.beam);
+    // The rest lets a player ride it like an animal.
+    Object.assign(this, { o: { name: 'mother ship', kind: 'air', len: 13, ride: [2.6, 0], run: 38, roar: .4, neck: null }, k: 1, rad: 4, yaw: 0, pitch: 0, roll: 0, speed: 0, dizzy: 0, happy: 0, friend: true, dir: V(0, 0, 1), muzzle: [V(-3.6, -.1, 4), V(3.6, -.1, 4)] }); }
+  arm() {} set() {}
+  seat(out) { return out.copy(this.pos).add(V(0, 1.75, 0)); }
+  come(p, world) { this.pad.copy(p); this.base = Math.max(world.height(p.x, p.z), -.2); if (this.mode === 'sky' && !this.in) this.pos.set(p.x + 50, 120, p.z - 90); this.mode = 'park'; }
+  move(dt, g) { const f = g.world.height(this.pos.x, this.pos.z); this.dir.set(Math.sin(this.yaw) * Math.cos(this.pitch), Math.sin(this.pitch), Math.cos(this.yaw) * Math.cos(this.pitch)); this.pos.addScaledVector(this.dir, this.speed * dt); this.pos.x = Math.min(122, Math.max(-122, this.pos.x)); this.pos.z = Math.min(160, Math.max(-122, this.pos.z)); this.pos.y += (Math.min(78, Math.max(this.pos.y, Math.max(f, 0) + 9)) - this.pos.y) * Math.min(1, dt * 6); }
+  pose() { this.root.rotation.set(-this.pitch * .5, this.yaw, this.roll * .9, 'YXZ'); }
+  update(dt, t, on) {
+    this.root.visible = on || this.mode !== 'sky'; this.beam.visible = this.mode === 'park'; this.spin.rotation.y = t * .22; if (!this.root.visible) { this.in = 0; return; } this.beam.material.uniforms.t.value = t;
+    if (this.mode === 'sky') { this.in = Math.min(1, this.in + dt / 4.5); const e = 1 - Math.pow(1 - this.in, 3); this.root.scale.setScalar(5.5); this.pos.set(this.home.x + (1 - e) * 90, this.home.y + (1 - e) * 190 + Math.sin(t * .5) * 1.5, this.home.z - (1 - e) * 260); this.root.rotation.set(Math.sin(t * .3) * .05, 0, Math.cos(t * .37) * .05); return; }
+    this.root.scale.lerp(d.set(1.6, 1.6, 1.6), Math.min(1, dt * 1.2)); if (this.mode === 'fly') return;
+    d.copy(this.pad); d.y = this.base + 9 + Math.sin(t * 1.3) * .3; this.pos.lerp(d, Math.min(1, dt * 1.6)); this.root.rotation.set(Math.sin(t * .9) * .04, this.yaw, Math.cos(t * .8) * .04, 'YXZ'); this.beam.position.set(this.pos.x, this.base - .5, this.pos.z); this.beam.scale.set(1.5, Math.max(1, this.pos.y - this.base), 1.5);
+  }
 }
 export class Tech {
   constructor(scene, world) {
@@ -61,13 +73,13 @@ export class Rocks {
   constructor(scene, g) {
     this.g = g; this.wait = 3; const geo = blob(5, (v) => { v.multiplyScalar(.7 + fbm(v.x * 2 + 20, v.y * 2 + v.z + 20) * .6); });
     const mat = uw(new THREE.MeshStandardMaterial({ color: 0x3a2a24, roughness: .9 }), { emis: 'float cr=fbm(vObj.xy*3.+vObj.z*2.5+4.);totalEmissiveRadiance+=vec3(5.,1.1,.12)*smoothstep(.07,.0,abs(cr-.47))+vec3(.9,.2,.03)*.35;' });
-    this.list = Array.from({ length: 5 }, () => { const m = new THREE.Mesh(geo, mat); m.visible = false; m.frustumCulled = false; scene.add(m); return { m, on: false, p: m.position, v: V() }; });
+    this.list = Array.from({ length: 7 }, () => { const m = new THREE.Mesh(geo, mat); m.visible = false; m.frustumCulled = false; scene.add(m); return { m, on: false, p: m.position, v: V() }; });
   }
   clear() { for (const r of this.list) { r.on = r.m.visible = false; } }
   boom(r, hit) { const { fx, audio } = this.g; r.on = r.m.visible = false; audio.boom(); fx.burst(r.p, 46, { kind: 1, col: hit ? [.3, 1, 1] : [1, .5, .12], size: 1.7, spd: 18, life: .8 }); fx.burst(r.p, 24, { kind: 2, col: [.45, .36, .3], size: 1.6, spd: 8, life: 1.3 }); fx.ring(r.p, hit ? 9 : 6, hit ? [.3, 1.4, 1.6] : [1.5, .6, .15], .7, !hit); }
   update(dt, on) {
     const g = this.g, w = g.world; this.wait -= dt;
-    if (on && this.wait < 0) { const r = this.list.find((q) => !q.on); this.wait = 2.6 + Math.random() * 2; if (r) { const a = g.yaw + (Math.random() - .5) * 1.5, k = 26 + Math.random() * 26, x = g.pos.x + Math.sin(a) * k, z = g.pos.z + Math.cos(a) * k, T = 7, to = V(x, w.height(x, z), z); const deep = g.pos.y < -2; r.p.set(x + Math.sin(a) * 45, deep ? 6 : 62, z + Math.cos(a) * 45); r.v.copy(to).sub(r.p).multiplyScalar(1 / T); r.s = 1.5 + Math.random(); r.m.scale.setScalar(r.s); r.on = r.m.visible = true; } }
+    if (on && this.wait < 0) { const r = this.list.find((q) => !q.on); this.wait = g.storming() ? .9 + Math.random() * .6 : 2.6 + Math.random() * 2; if (r) { const a = g.yaw + (Math.random() - .5) * 1.5, k = 26 + Math.random() * 26, x = g.pos.x + Math.sin(a) * k, z = g.pos.z + Math.cos(a) * k, T = 7, to = V(x, w.height(x, z), z); const deep = g.pos.y < -2; r.p.set(x + Math.sin(a) * 45, deep ? 6 : 62, z + Math.cos(a) * 45); r.v.copy(to).sub(r.p).multiplyScalar(1 / T); r.s = 1.5 + Math.random(); r.m.scale.setScalar(r.s); r.on = r.m.visible = true; } }
     for (const r of this.list) if (r.on) { r.p.addScaledVector(r.v, dt); r.m.rotation.x += dt * 2; r.m.rotation.y += dt * 1.3; for (let i = 0; i < 2; i++) g.fx.add(r.p.clone().add(V(Math.random() - .5, Math.random() - .5, Math.random() - .5)), V().copy(r.v).multiplyScalar(-.25), lerp(1.2, 2.6, Math.random()), .8, 1, [1, .45, .1]); if (r.p.y < w.height(r.p.x, r.p.z) + .5) { const near = r.p.distanceTo(g.mid); this.boom(r); if (near < 40) g.shake(.5 * (1 - near / 40)); if (near < 4.5) g.hurt(r.p); } }
   }
 }

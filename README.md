@@ -32,6 +32,10 @@ There are no names and no chat. The two devices connect directly to each other, 
 3. Follow its light beams to five pieces of alien technology, in the jungle and under the sea. They give every friend lasers.
 4. Zap space rocks. Dodge T. rex, feed it when it is dizzy, then do the same for the megalodon.
 
+5. Fill the dino book with all 16 kinds. The finale starts: a parade on the beach, a flight in the mother ship, a rock storm, and a crystal cave with a giant egg. The secret dinosaur that hatches grows up, and can run, swim and fly.
+
+Things to zap, once the lasers are on and the player is riding: space rocks, crystals, robots, a golden comet (three hits) and cavemen. Cavemen with red paint throw spears at friendly dinosaurs. Cave people with flowers are friends: zap one and you get told off, and the lasers stop for three seconds.
+
 Hunters charge, miss and get dizzy. Feed them then. Level 3 unlocks most hunters, level 4 T. rex and level 5 the megalodon. The game saves in the browser.
 
 The animals lived at different times. Most are from the Late Cretaceous. Megalodon lived long after the dinosaurs, and its fact card says so.
@@ -42,6 +46,9 @@ The animals lived at different times. Most are from the Late Cretaceous. Megalod
 - `js/post.js`: light shafts, sun rays, ambient occlusion, bloom and the colour grade.
 - `js/beasts.js`: the animals. `SPECIES` holds their shape, colours, size, behaviour and facts.
 - `js/hero.js`, `js/world.js`, `js/alien.js`, `js/fish.js`: the hero, the island and sea, the alien story and the small fish.
+- `js/outfit.js`: the hero's clothes and hair.
+- `js/tribe.js`: the cave people, their camp and the raids.
+- `js/finale.js`: fireworks, the parade, the cave and the extra laser targets.
 - `js/main.js`: input, rules, camera, HUD and saving. `GOALS` and `LEVELS` set the order and pace.
 - `js/net.js`: two-player games. One player moves each animal at a time; progress only grows, so it merges in any order.
 - `js/audio.js`: synthesised sound and spoken goals.
@@ -53,3 +60,5 @@ There are no model, texture or sound files. Render scale drops by itself on slow
 `just test` checks the syntax. To play the story automatically, run this in the browser console:
 
     await import('./bot.js').then(m => m.run())
+
+`m.finish()` plays the finale. It needs a game with a full book.
