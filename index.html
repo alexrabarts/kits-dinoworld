@@ -43,10 +43,15 @@
   <h1>Kit's Dinoworld</h1>
   <p>Collect eggs. Feed dinosaurs and ride them. Find the alien temple. Meet the megalodon.</p>
   <button id="play" class="go" type="button" disabled>Hatching…</button>
+  <button id="tog" class="alt" type="button">Play together</button>
   <button id="flip-title" class="alt flip" type="button" role="switch" aria-checked="false">Invert up and down: <b>Off</b></button>
   <p class="how"><span class="desk">Arrow keys or WASD to move. Space to jump or go fast. E to feed and ride. F to zap.</span><span class="tch">Left thumb moves. Drag on the right to look. Tap a dinosaur to feed or ride it. Pinch to zoom.</span></p>
 </section>
-<section id="paused" class="screen mid" hidden><h2>Paused</h2><button id="resume" class="go" type="button">Keep exploring</button><button id="flip-pause" class="alt flip" type="button" role="switch" aria-checked="false">Invert up and down: <b>Off</b></button><button id="restart" class="alt" type="button">Start again</button></section>
+<section id="paused" class="screen mid" hidden><h2>Paused</h2><button id="resume" class="go" type="button">Keep exploring</button><button id="meet" class="alt" type="button" hidden>Go to my friend</button><button id="tog2" class="alt" type="button">Play together</button><button id="flip-pause" class="alt flip" type="button" role="switch" aria-checked="false">Invert up and down: <b>Off</b></button><button id="restart" class="alt" type="button">Start again</button></section>
+<section id="friends" class="screen mid" hidden><h2>Play together</h2><p id="fr-say" role="status"></p>
+  <div id="fr-pick"><button id="fr-host" class="go" type="button">Start a game</button><form id="fr-form"><label for="fr-in">Or join a friend. Type the code:</label><div><input id="fr-in" maxlength="8" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="go"><button id="fr-join" class="go" type="submit">Join</button></div></form></div>
+  <div id="fr-room" hidden><b id="fr-code"></b><button id="fr-share" class="alt" type="button">Send the link</button></div>
+  <button id="fr-back" class="alt" type="button">Back</button></section>
 <section id="book" class="screen mid" hidden><h2>Dino book</h2><p id="bs"></p><div id="cards"></div><button id="shut" class="go" type="button">Back to the island</button></section>
 <section id="win" class="screen mid" hidden><h2>Gold star!</h2><p id="wt"></p><button id="keep" class="go" type="button">Keep exploring</button><button id="again" class="alt" type="button">Play again</button></section>
 <noscript>This game needs JavaScript.</noscript>

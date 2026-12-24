@@ -83,3 +83,11 @@ html,body{touch-action:none;-webkit-touch-callout:none;-webkit-tap-highlight-col
 @media(max-width:860px){.touch #goal{width:calc(100vw - 420px)}.touch #gn{display:none}}
 @media(max-width:680px){.touch #goal{left:auto;transform:none;right:16px;top:78px;width:calc(100vw - 164px);padding:9px 14px 11px 12px}.touch #gi{width:40px;height:28px}.touch #boss{top:172px}.touch .pad{width:96px;height:96px;font-size:25px}.touch .key{width:72px;height:72px;padding:18px;right:28px}#dive{bottom:142px}#rise{bottom:224px}.touch #zap,.touch #acts{right:126px}.touch #acts{bottom:142px}.touch #acts button{font-size:18px;min-height:54px;padding:10px 18px}.touch #energy{width:116px}.touch nav button{width:50px;height:50px;padding:13px}#stick{left:92px;top:calc(100dvh - 104px)}.touch #title .how{display:block;font-size:15px}}
 @media(max-height:480px){.touch .pad{width:92px;height:92px;font-size:24px}.touch .key{width:62px;height:62px;padding:16px}#dive{bottom:128px}#rise{bottom:198px}.touch #zap,.touch #acts{right:128px}.touch #acts{bottom:126px}.touch #acts button{min-height:50px;font-size:18px}}
+
+/* Play together */
+#title #tog{background:#2a1a12a6}#title #tog:hover{background:#8a3b12}.alt{min-height:46px}
+#friends{background:#241208d9;z-index:5;overflow-y:auto}#friends .alt{min-width:200px}
+#fr-pick,#fr-room,#fr-form{display:flex;flex-direction:column;align-items:center;gap:18px}#fr-form label{font-size:19px}#fr-form div{display:flex;flex-wrap:wrap;justify-content:center;gap:12px}
+#fr-in{font:inherit;font-size:32px;letter-spacing:.16em;text-align:center;text-transform:uppercase;width:8.2em;max-width:100%;min-height:64px;border:0;border-radius:18px;background:#fff6df;color:#40210a;user-select:text;-webkit-user-select:text;touch-action:auto}
+#fr-code{font-family:"Lilita One","Arial Rounded MT Bold",system-ui,sans-serif;font-weight:400;font-size:clamp(54px,11vw,110px);line-height:1;letter-spacing:.1em;margin-right:-.1em;color:var(--sun);text-shadow:0 4px 0 #8a3b12;user-select:text;-webkit-user-select:text}
+@media(max-height:560px){#friends{justify-content:flex-start}}

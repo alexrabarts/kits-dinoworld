@@ -19,6 +19,12 @@ Play online at https://alexrabarts.github.io/kits-dinoworld/, or run `just run` 
 | Dino book | Book button | B | |
 | Pause / mute / invert up and down | Buttons | P / M / I | |
 
+## Play together
+
+Two devices can share one island. On the first, press **Play together**, then **Start a game**. On the second, press **Play together** and type the six-letter code, or open the link that **Send the link** makes. Eggs, friends and story steps are shared. The game saves on the first device only.
+
+There are no names and no chat. The two devices connect directly to each other, so each can see the other's IP address. The public [PeerJS](https://peerjs.com) service introduces them, and nothing contacts it until someone starts or joins a game. Some school, office and mobile networks block direct connections; the same home Wi-Fi is the safest choice.
+
 ## The story
 
 1. Find eggs, then feed a dinosaur to make a friend. At level 2 you can ride your friends.
@@ -37,6 +43,7 @@ The animals lived at different times. Most are from the Late Cretaceous. Megalod
 - `js/beasts.js`: the animals. `SPECIES` holds their shape, colours, size, behaviour and facts.
 - `js/hero.js`, `js/world.js`, `js/alien.js`, `js/fish.js`: the hero, the island and sea, the alien story and the small fish.
 - `js/main.js`: input, rules, camera, HUD and saving. `GOALS` and `LEVELS` set the order and pace.
+- `js/net.js`: two-player games. One player moves each animal at a time; progress only grows, so it merges in any order.
 - `js/audio.js`: synthesised sound and spoken goals.
 
 There are no model, texture or sound files. Render scale drops by itself on slow devices.
