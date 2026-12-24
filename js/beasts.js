@@ -4,6 +4,7 @@ import { tube, skinAt, foil, merge, ball, cone, rod, tint, clamp, lerp, smooth, 
 import { uw } from './water.js';
 import { Shark } from './shark.js';
 import { REX, MEG, CAVE } from './world.js';
+import { uphill } from './map.js';
 
 const GUM = [.42, .07, .08], TOOTH = [.95, .92, .8], CLAW = [.12, .1, .08], TAU = Math.PI * 2;
 const painter = (c) => (p, s, t, m) => {
@@ -184,7 +185,7 @@ export class Beast {
         if (this.friend && o.follow && land && !g.swim && !g.mount && h > 3 && h < 40) { this.steer(g.pos, h > 8 ? 9 : 5, 3, dt); break; }
         if (h < (o.kind === 'air' ? 10 : 6.5) && (calm || this.sleep > 0) && g.mode !== 'title') { look = 1; if (o.kind === 'land') { this.speed *= Math.exp(-dt * 5); break; } }
         const L = this.steer(this.to, look && calm ? o.sp * .4 : this.rest > 0 ? 0 : o.sp, land ? .9 : .8, dt); this.rest = (this.rest || 0) - dt;
-        if (L < (land ? 2 : 5) || this.t > 18) { this.t = 0; this.rest = land ? 2 + Math.random() * 5 : 0; for (let i = 0; i < 12; i++) { const a = Math.random() * TAU, r = (o.boss ? 13 : 24) * Math.sqrt(Math.random()), x = clamp(this.homeP.x + Math.cos(a) * r, -118, 118), z = this.homeP.z + Math.sin(a) * r, y = w.height(x, z); if (land ? y > 1.3 && z > -122 : o.kind === 'air' || y < -4) { this.to.set(x, land ? 0 : o.kind === 'air' ? Math.max(y, 0) + 5 + Math.random() * 6 : clamp((o.depth || -8) + (Math.random() - .5) * 8, y + this.rad + .8, -1.5), z); break; } } }
+        if (L < (land ? 2 : 5) || this.t > 18) { this.t = 0; this.rest = land ? 2 + Math.random() * 5 : 0; for (let i = 0; i < 12; i++) { const a = Math.random() * TAU, r = (o.boss ? 13 : 24) * Math.sqrt(Math.random()), x = this.homeP.x + Math.cos(a) * r, z = this.homeP.z + Math.sin(a) * r, y = w.height(x, z); if (w.inside(x, z) && (land ? y > 1.3 && y < 22 : o.kind === 'air' || y < -4)) { this.to.set(x, land ? 0 : o.kind === 'air' ? Math.max(y, 0) + 5 + Math.random() * 6 : clamp((o.depth || -8) + (Math.random() - .5) * 8, y + this.rad + .8, -1.5), z); break; } } }
         break; }
       case 'stalk': open = .3; this.steer(g.pos, o.lunge * .42, 2, dt); if (h < o.lunge * .5 + 1) { this.set('aim'); g.audio.roar(o.roar); if (o.boss) g.shake(.6); } if (!same || h > o.hunt * 1.8 || (o.boss && g.pos.distanceTo(this.homeP) > o.hunt * 2)) { this.sleep = 4; this.to.copy(this.homeP); this.set('roam'); } break;
       case 'aim': open = 1; this.steer(g.pos, 0, 3.2, dt); if (this.t > (o.boss ? 1.15 : .85)) this.set('lunge'); break;
@@ -194,12 +195,12 @@ export class Beast {
     this.dizzy = dizzy; this.move(dt, g); this.pose(dt, g, open, look);
   }
   move(dt, g) {
-    const w = g.world, o = this.o, land = o.kind === 'land'; this.happy = Math.max(0, this.happy - dt); this.dir.set(Math.sin(this.yaw) * Math.cos(this.pitch), Math.sin(this.pitch), Math.cos(this.yaw) * Math.cos(this.pitch)); this.pos.addScaledVector(this.dir, this.speed * dt);
-    this.pos.x = clamp(this.pos.x, -126, 126); this.pos.z = clamp(this.pos.z, -128, 166);
-    if (land) { if (!(this.push > 0)) w.collide(this.pos, this.rad * .55, true); const y = w.height(this.pos.x, this.pos.z), min = o.wade ? -2 : -.5; if (y < min) { this.pos.z -= dt * 9 * Math.min(3, min - y + .4); } this.pos.y = Math.max(w.height(this.pos.x, this.pos.z), min); this.pitch = 0; }
-    else if (o.kind === 'sea') { w.collide(this.pos, this.rad * .7); const y = w.height(this.pos.x, this.pos.z); if (y > -this.rad * 2 - 1) this.pos.z += dt * 12 * (this.pos.z < 60 ? 1 : 0) || 0; this.pos.y = Math.min(-this.rad * .55, Math.max(this.pos.y, y + this.rad * .9)); }
-    else if (o.all) this.pos.y = clamp(this.pos.y, w.height(this.pos.x, this.pos.z), 70);
-    else this.pos.y = clamp(this.pos.y, Math.max(0, w.height(this.pos.x, this.pos.z)) + 1.6, 70);
+    const w = g.world, o = this.o, land = o.kind === 'land', low = this.pos.y < w.roof(this.pos.x, this.pos.z) && w.roof(this.pos.x, this.pos.z) < Infinity; /* in a cave */ this.happy = Math.max(0, this.happy - dt); this.dir.set(Math.sin(this.yaw) * Math.cos(this.pitch), Math.sin(this.pitch), Math.cos(this.yaw) * Math.cos(this.pitch)); this.pos.addScaledVector(this.dir, this.speed * dt);
+    if (land || o.kind === 'sea' || low) w.hold(this.pos, low ? 1 : 0); else { this.pos.x = clamp(this.pos.x, -165, 370); this.pos.z = clamp(this.pos.z, -465, 166); }
+    if (land) { if (!(this.push > 0)) w.collide(this.pos, this.rad * .55, true); const y = w.height(this.pos.x, this.pos.z), min = o.wade ? -2 : -.5; if (y < min) uphill(this.pos, dt * 9 * Math.min(3, min - y + .4)); this.pos.y = Math.max(w.height(this.pos.x, this.pos.z), min); this.pitch = 0; }
+    else if (o.kind === 'sea') { w.collide(this.pos, this.rad * .7); const y = w.height(this.pos.x, this.pos.z); if (y > -this.rad * 2 - 1) uphill(this.pos, -dt * 12); this.pos.y = Math.min(-this.rad * .55, w.roof(this.pos.x, this.pos.z) - this.rad, Math.max(this.pos.y, y + this.rad * .9)); }
+    else if (o.all) { const y = w.over(this.pos.x, this.pos.z, this.pos.y); this.pos.y = Math.max(y, Math.min(this.pos.y, 140, low ? w.roof(this.pos.x, this.pos.z) - this.rad * 1.6 : 140)); }
+    else { const y = Math.max(0, w.over(this.pos.x, this.pos.z, this.pos.y)); this.pos.y = Math.max(y + 1.6, Math.min(this.pos.y, 140, low ? w.roof(this.pos.x, this.pos.z) - this.rad : 140)); }
   }
   pose(dt, g, open = 0, look = 0) {
     if (this.o.all) this.low = this.pos.y > -.6 && this.pos.y < g.world.height(this.pos.x, this.pos.z) + .35;

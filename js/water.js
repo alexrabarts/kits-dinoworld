@@ -3,6 +3,7 @@
 // The sea surface is y = 0.
 import * as THREE from 'three';
 import { TEXLIB } from './textures.js';
+import { MAPUV } from './map.js';
 
 export const SURF = 0;
 export const SUN = new THREE.Vector3(0.62, 0.78, 0.42).normalize();
@@ -16,6 +17,10 @@ export const MOODS = {
   rex:   { deep: [0.002, 0.024, 0.075], mid: [0.004, 0.098, 0.2], light: [0.075, 0.42, 0.54], tint: [1.05, 0.68, 0.5], den: 1, sun: 0.8 },
   meg:   { deep: [0.004, 0.01, 0.05], mid: [0.01, 0.055, 0.15], light: [0.07, 0.3, 0.52], tint: [0.7, 0.75, 0.95], den: 0.85, sun: 0.5 },
   sunset: { deep: [0.004, 0.012, 0.06], mid: [0.03, 0.05, 0.16], light: [0.25, 0.25, 0.42], tint: [1.02, 0.5, 0.52], den: 0.9, sun: 0.6 },
+  cave:  { deep: [0.002, 0.02, 0.06], mid: [0.004, 0.07, 0.15], light: [0.06, 0.3, 0.4], tint: [0.42, 0.5, 0.62], den: 1, sun: 0.34 },
+  sea:   { deep: [0.001, 0.008, 0.03], mid: [0.003, 0.03, 0.075], light: [0.02, 0.15, 0.2], tint: [0.5, 0.6, 0.7], den: 1.25, sun: 0.3 },
+  fire:  { deep: [0.004, 0.02, 0.05], mid: [0.01, 0.08, 0.13], light: [0.1, 0.36, 0.4], tint: [1.12, 0.64, 0.5], den: 1, sun: 0.85 },
+  city:  { deep: [0.004, 0.016, 0.07], mid: [0.008, 0.08, 0.2], light: [0.08, 0.42, 0.62], tint: [0.88, 0.92, 1.05], den: 0.6, sun: 0.9 },
   party: { deep: [0.0, 0.04, 0.1], mid: [0.01, 0.15, 0.25], light: [0.2, 0.6, 0.6], tint: [1.1, 1, 0.92], den: 0.8, sun: 1.1 },
 };
 export const light = { sun: 1 };
@@ -55,7 +60,7 @@ vec3 inAir(vec3 col,float a,vec3 d){return mix(skyCol(normalize(vec3(d.x,max(d.y
 vec3 waterFog(vec3 col,vec3 wp){
   vec3 v=wp-cameraPosition;float D=max(length(v),.001);vec3 d=v/D;float cy=cameraPosition.y,f;
   if(cy<0.&&wp.y<=0.)f=1.;else if(cy>=0.&&wp.y>=0.)f=0.;else f=cy<0.?cy/(cy-wp.y):wp.y/(wp.y-cy);
-  float dw=D*f,da=D-dw;
+  float dw=D*f,da=(D-dw)*(1.-.6*smoothstep(50.,95.,wp.y)); // haze is thin high up, so the volcano shows from far away
   if(cy>=0.){vec3 T=exp(-dw*vec3(.3,.085,.07));col=col*T+(mix(uMid,uLight,.42)*1.25)*(1.-T);return inAir(col,da,d);}
   col=mix(col,inAir(col,da,d),step(.001,da));
   vec3 T=exp(-dw*uDen*vec3(.024,.0135,.0112));return col*T+waterCol(d,cy)*(1.-T);
@@ -127,17 +132,17 @@ export function makeSurface(scene) {
       gl_FragColor=vec4(waterFog(col,vW-vec3(0.,.001,0.)),1.);}` }));
   // From above: sky reflection by Fresnel over the real sea bed, and foam where the bed is shallow.
   const above = new THREE.Mesh(plane(), new THREE.ShaderMaterial({ uniforms: U, transparent: true, depthWrite: true, premultipliedAlpha: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, vertexShader: VW,
-    fragmentShader: `${WATER}${NOISE}uniform sampler2D uH;uniform sampler2DArray uTN;varying vec3 vW;${WAVE}
+    fragmentShader: `${WATER}${NOISE}${MAPUV}uniform sampler2D uH;uniform sampler2DArray uTN;varying vec3 vW;${WAVE}
     void main(){vec2 p=vW.xz;vec3 v=vW-cameraPosition;float D=length(v);v/=D;float e=.12+D*.004,h=wave(p),k=.42/(1.+D*.012);
       vec3 n=normalize(vec3(-(wave(p+vec2(e,0))-h)/e*k,1.,-(wave(p+vec2(0,e))-h)/e*k));
       vec2 rp=texture(uTN,vec3(p*.11+uTime*vec2(.012,.02),6.)).xy+texture(uTN,vec3(p.yx*.23-uTime*vec2(.022,.013),6.)).xy-1.;n=normalize(n+vec3(rp.x,0.,rp.y)*.42/(1.+D*.02));
-      vec2 u=p/460.+.5;float inb=step(0.,u.x)*step(u.x,1.)*step(0.,u.y)*step(u.y,1.);float dep=mix(40.,max(-texture2D(uH,u).r,0.),inb);
+      vec2 u=mapUv(p);float inb=step(0.,u.x)*step(u.x,1.)*step(0.,u.y)*step(u.y,1.);float dep=mix(40.,max(-texture2D(uH,u).r,0.),inb);
       float f=.02+.98*pow(1.-max(dot(n,-v),0.),5.);vec3 r=reflect(v,n);r.y=abs(r.y);
       vec3 col=skyCol(r)*f;float s=max(dot(r,uSun),0.);col+=vec3(1.,.82,.55)*(pow(s,420.)*22.+pow(s,60.)*.35);
       f*=.8;float a=f;float deep=max(smoothstep(1.5,16.,dep)*.94,smoothstep(.6,3.,dep)*(1.-exp(-dep/max(-v.y,.02)*.16)));vec3 body=mix(uLight*.55+uMid,uDeep*2.5,smoothstep(8.,34.,dep))+uLight*.16*smoothstep(1.2,2.3,h);col+=body*deep*(1.-f);a=mix(f,1.,deep);
-      float w1=sin(dep*5.2-uTime*1.5+vn(p*.25)*5.),nz=fbm(p*.9+vec2(uTime*.12,0.)),fo=smoothstep(1.5,.0,dep)*smoothstep(.15,.95,w1*.5+nz)+smoothstep(.3,.02,dep)*.8;fo=clamp(fo*(.45+nz),0.,1.);
+      float w1=sin(dep*5.2-uTime*1.5+vn(p*.25)*5.),nz=fbm(p*.9+vec2(uTime*.12,0.)),fo=smoothstep(1.5,.0,dep)*smoothstep(.15,.95,w1*.5+nz)+smoothstep(.3,.02,dep)*.8;float sh=smoothstep(.0,.16,dep+(fbm(p*1.7+vec2(0.,uTime*.1))-.62)*.16);fo=clamp(fo*(.45+nz),0.,1.)*sh;a*=mix(sh,1.,smoothstep(.1,.3,dep));col*=mix(sh,1.,smoothstep(.1,.3,dep));
       col=mix(col,vec3(.95,.95,.9)*uTint,fo);a=mix(a,1.,fo);
       vec3 fg=skyCol(normalize(vec3(v.x,.02,v.z)))*.92;float T=exp(-D*.003);gl_FragColor=vec4(mix(fg*a,col,T),a);}` }));
   above.renderOrder = 2; scene.add(sky, below, above);
-  return { sky, update(y) { above.visible = y >= 0; below.visible = y < 0; } };
+  return { sky, update(p) { above.visible = p.y >= 0; below.visible = p.y < 0; for (const m of [above, below]) m.position.set(p.x, 0, p.z); } };
 }

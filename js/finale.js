@@ -3,10 +3,11 @@ import * as THREE from 'three';
 import { V, merge, tint, ball, rod, cone, blob, fbm, lerp, clamp, damp, smooth, rng } from './geo.js';
 import { uw } from './water.js';
 import { CAVE, START } from './world.js';
+import { VOLCANO } from './map.js';
 import { KEYS, SPECIES } from './beasts.js';
 
 const TAU = Math.PI * 2, glow = (k) => ({ emis: `totalEmissiveRadiance+=max(diffuseColor.rgb-.75,0.)*(1.+.5*sin(uTime*2.5+vObj.x*3.+vObj.y*2.))*${k.toFixed(2)};` });
-const HUES = [[1, .25, .35], [1, .6, .1], [1, .9, .25], [.35, 1, .4], [.25, .8, 1], [.75, .45, 1]];
+export const HUES = [[1, .25, .35], [1, .6, .1], [1, .9, .25], [.35, 1, .4], [.25, .8, 1], [.75, .45, 1]];
 
 // Fireworks move on the graphics card: each point knows only its start, its speed and its birth time.
 export class Fireworks {
@@ -43,7 +44,7 @@ export class Parade {
       if (at >= 0 && at < ORDER.length) { const o = SPECIES[ORDER[at]]; g.shout(o.name, '', EACH * 1000 - 300); g.audio.say(`${o.name}!`); g.audio.roar(o.roar); }
       else if (at === ORDER.length) { g.shout('Dino Master!', 'A gold crown for the best friend a dinosaur ever had', 8500); g.audio.win(); g.audio.say('You are the Dino Master! Here is your golden crown!'); g.hero.wave = 8; } }
     if (at === ORDER.length && t > OUT + 1 && !this.crowned) { this.crowned = true; g.hero.crown.visible = true; g.audio.shell(); g.fx.burst(g.pos.clone().add(V(0, 1.4, 0)), 50, { kind: 1, col: [1, .8, .2], size: .5, spd: 4 }); }
-    this.fw -= dt; if (this.fw < 0) { this.fw = at < 0 || at === ORDER.length ? .3 : .7; const sea = at === ORDER.length && Math.random() < .75; this.sparks.pop(sea ? V(START.x + (Math.random() - .5) * 130, 34 + Math.random() * 34, 130 + Math.random() * 50) : V(-34 + (Math.random() - .5) * 170, 140 + Math.random() * 60, -245), sea ? 26 : 46); g.audio.noise(600, 70, .5, .1, .7); }
+    this.fw -= dt; if (this.fw < 0) { this.fw = at < 0 || at === ORDER.length ? .3 : .7; const sea = at === ORDER.length && Math.random() < .75; this.sparks.pop(sea ? V(START.x + (Math.random() - .5) * 130, 34 + Math.random() * 34, 130 + Math.random() * 50) : V(VOLCANO.x + (Math.random() - .5) * 170, 150 + Math.random() * 60, -300), sea ? 26 : 46); g.audio.noise(600, 70, .5, .1, .7); }
     for (const b of g.beasts) b.root.visible = false;
     this.cast.forEach((b, i) => { const o = b.o, star = i === at; b.root.visible = true; b.dizzy = 0; b.ridden = false; b.roll = b.pitch = 0; b.happy = 0; b.yaw = -Math.PI / 2;
       if (o.kind === 'land') { const x = -20 + this.off[b.key] - WALK * T, z = w.coast(x) - 8.5, z2 = w.coast(x - 1) - 8.5; b.pos.set(x, Math.max(w.height(x, z), -.3), z); b.yaw = Math.atan2(-1, z2 - z); b.speed = t < INTRO + LAND.length * EACH ? WALK : 0; if (at === ORDER.length) { const X = START.x + this.side[b.key], Z = w.coast(X) - 1.5 - b.o.len * b.k * .3; b.pos.set(X, Math.max(w.height(X, Z), -.3) + Math.max(0, Math.sin(t * 5 + i * 1.7)) * .25, Z); b.yaw = Math.PI; } }
@@ -55,7 +56,7 @@ export class Parade {
   }
   camera(dt, pos, look, wide) {
     const g = this.g, w = g.world, t = this.t, i = this.at, b = this.cast[i], cx = START.x, cz = w.coast(cx), p = c1, l = c2; let k = 2.6;
-    if (i < 0) { p.set(cx + 6 - t, 3.5 + t * .5, cz + 9); l.set(-34, 88, -270); this.focus.copy(g.pos); }
+    if (i < 0) { p.set(cx + 6 - t, 3.5 + t * .5, cz + 9); l.set(VOLCANO.x, 92, VOLCANO.z); this.focus.copy(g.pos); }
     else if (!b) { const q = clamp((t - OUT) / 8); p.set(cx + 1.2 - q * 2, g.pos.y + 1.2 + q * 2.6, cz - 4 - (3 + q * 11) * wide); l.set(cx + .4, g.pos.y + 1.05 + q * 1.6, cz); this.focus.copy(g.pos); }
     else { const L = b.o.len * b.k, tall = b.top; this.focus.copy(b.pos); if (b.o.kind === 'land') { p.set(b.pos.x - 2 - L * .62, b.pos.y + .9 + tall * .32, b.pos.z + (3.4 + L * .55) * wide); l.set(b.pos.x + L * .12, b.pos.y + tall * .5, b.pos.z); } else if (b.o.kind === 'air') { p.set(-45, 3, w.coast(-45) + 9 * wide); l.copy(b.pos); k = 4; } else { p.set(cx - 2, 2.4, cz + 17 - L * .75 * wide - 4); l.set(cx + 6, 1.8 + L * .12, cz + 25); this.focus.set(cx, 0, cz + 10); } }
     p.y = Math.max(p.y, w.height(p.x, p.z) + .7, .7); if (this.cut) { this.cut = false; pos.copy(p); look.copy(l); } else { pos.lerp(p, damp(k, dt)); look.lerp(l, damp(k + 1, dt)); }
@@ -64,8 +65,8 @@ export class Parade {
 const c1 = V(), c2 = V();
 
 // ---------- The volcano cave ----------
-const crystal = (h, c, n = 5, seed = 1) => { const r = rng(seed), l = []; for (let i = 0; i < n; i++) { const a = i / n * TAU + r(), k = i ? .5 + r() * .35 : 1, d = V(Math.cos(a) * (i ? .42 : .05), 1, Math.sin(a) * (i ? .42 : .05)).normalize(), b = V(Math.cos(a) * h * .16 * (i ? 1 : 0), -.1, Math.sin(a) * h * .16 * (i ? 1 : 0)), t = b.clone().addScaledVector(d, h * k * .72), q = c.map((v) => v * (.75 + r() * .5)); l.push(rod(b, t, h * .085 * k, h * .12 * k, q, 6), cone(h * .12 * k, h * .28 * k, t, d, q.map((v) => v * 1.25), 6)); } return merge(l); };
-const crysMat = () => uw(new THREE.MeshPhysicalMaterial({ vertexColors: true, flatShading: true, roughness: .12, clearcoat: 1, clearcoatRoughness: .1 }), glow(.9));
+export const crystal = (h, c, n = 5, seed = 1) => { const r = rng(seed), l = []; for (let i = 0; i < n; i++) { const a = i / n * TAU + r(), k = i ? .5 + r() * .35 : 1, d = V(Math.cos(a) * (i ? .42 : .05), 1, Math.sin(a) * (i ? .42 : .05)).normalize(), b = V(Math.cos(a) * h * .16 * (i ? 1 : 0), -.1, Math.sin(a) * h * .16 * (i ? 1 : 0)), t = b.clone().addScaledVector(d, h * k * .72), q = c.map((v) => v * (.75 + r() * .5)); l.push(rod(b, t, h * .085 * k, h * .12 * k, q, 6), cone(h * .12 * k, h * .28 * k, t, d, q.map((v) => v * 1.25), 6)); } return merge(l); };
+export const crysMat = () => uw(new THREE.MeshPhysicalMaterial({ vertexColors: true, flatShading: true, roughness: .12, clearcoat: 1, clearcoatRoughness: .1 }), glow(.9));
 export class Cave {
   constructor(scene, world) {
     const y = Math.min(...[[0, 0], [4, 0], [-4, 0], [0, 5]].map(([x, z]) => world.height(CAVE.x + x, CAVE.z + z))), R = rng(9), L = [], o = this.root = new THREE.Group(); o.position.set(CAVE.x, y, CAVE.z); scene.add(o); this.y = y;

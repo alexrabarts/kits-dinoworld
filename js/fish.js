@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { loft, foil, merge, ball, curve, V, clamp, smooth, damp, rng } from './geo.js';
+import { zone, CITY } from './map.js';
 import { uw, SURF } from './water.js';
 
 const mix = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k);
@@ -67,10 +68,11 @@ export class Fishes {
     });
   }
   spot(sp) {
-    for (;;) { const x = (this.rand() - .5) * 230, z = 40 + this.rand() * 115, h = this.world.height(x, z), y = h + sp.y[0] * .7 + this.rand() * (sp.y[1] - sp.y[0]) * .7;
+    for (;;) { const x = this.city ? 218 + this.rand() * 144 : (this.rand() - .5) * 230, z = this.city ? -335 + this.rand() * 250 : 40 + this.rand() * 115, h = this.world.height(x, z), y = h + sp.y[0] * .7 + this.rand() * (sp.y[1] - sp.y[0]) * .7;
       if (h < -7) return V(x, Math.min(-1.5, y), z); }
   }
   update(dt, c) {
+    const city = zone(c.pos.x, c.pos.z) === CITY; if (city !== !!this.city) { this.city = city; for (const s of this.schools) { s.pos.copy(this.spot(s.sp)); s.t = 0; } for (const f of this.list) f.pos.copy(f.school ? f.school.pos : this.spot(f.sp)).add(f.off); } // the small fish live in the sea that the hero is in
     for (const s of this.schools) {
       s.t -= dt; if (s.t < 0 || s.pos.distanceTo(s.to) < 5) { s.to.copy(this.spot(s.sp)); s.t = 16; }
       s.pos.addScaledVector(d.copy(s.to).sub(s.pos).normalize(), dt * 2.6); s.pos.y = clamp(s.pos.y, this.world.height(s.pos.x, s.pos.z) + 2, -1.5);

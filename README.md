@@ -1,6 +1,6 @@
 # Kit's Dinoworld
 
-A 3D browser game for children: explore a dinosaur island, collect eggs, feed dinosaurs and ride them, find alien technology, and make friends with a megalodon.
+A 3D browser game for children: explore a dinosaur island, travel through glowing caves to a volcano and a sunken city, collect eggs, feed dinosaurs and ride them, find alien technology, and make friends with a megalodon.
 
 ## Play
 
@@ -30,16 +30,19 @@ There are no names and no chat. The two devices connect directly to each other, 
 1. Find eggs, then feed a dinosaur to make a friend. At level 2 you can ride your friends.
 2. Find the alien device in the old temple and call the mother ship.
 3. Follow its light beams to five pieces of alien technology, in the jungle and under the sea. They give every friend lasers.
-4. Zap space rocks. Dodge T. rex, feed it when it is dizzy, then do the same for the megalodon.
+4. Zap space rocks.
+5. Go on the journey. Walk through the glowing cave to the volcano land. Find the fire temple and climb the path to the crater. Dive into the lagoon and swim through the sea cave to the sunken city. Its pyramid, stone heads and crashed star ship hide three star stones. With all five stones, the star gate opens and leads home.
+6. Dodge T. rex, feed it when it is dizzy, then do the same for the megalodon.
+7. Fill the dino book with all 16 kinds. The finale starts: a parade on the beach, a flight in the mother ship, a rock storm, and a crystal cave with a giant egg. The secret dinosaur that hatches grows up, and can run, swim and fly.
+8. Beat the last boss: a huge robot T. rex. Zap its cannons, then its chest, then its head. Your friends come to help for the last part. When it is beaten, it turns good and you can ride it.
 
-5. Fill the dino book with all 16 kinds. The finale starts: a parade on the beach, a flight in the mother ship, a rock storm, and a crystal cave with a giant egg. The secret dinosaur that hatches grows up, and can run, swim and fly.
-6. Beat the last boss: a huge robot T. rex. Zap its cannons, then its chest, then its head. Your friends come to help for the last part. When it is beaten, it turns good and you can ride it.
+The star gate then works both ways. A second sea cave also joins the sunken city to the home sea, and flyers can go over the mountains. Lava hurts, but it always throws the player back out.
 
 Other baddies: egg thieves (zap or catch them), a giant crab that sleeps under the beach, and robot sharks in deep water. None of them can take away eggs or friends that you already have.
 
 Things to zap, once the lasers are on and the player is riding: space rocks, crystals, robots, a golden comet (three hits) and cavemen. Cavemen with red paint throw spears at friendly dinosaurs. Cave people with flowers are friends: zap one and you get told off, and the lasers stop for three seconds.
 
-Hunters charge, miss and get dizzy. Feed them then. Level 3 unlocks most hunters, level 4 T. rex and level 5 the megalodon. The game saves in the browser.
+Hunters charge, miss and get dizzy. Feed them then. Level 3 unlocks most hunters, level 4 T. rex and level 5 the megalodon. The game saves in the browser. A saved game from before the journey still loads: it goes on the journey next, then skips the steps that are done.
 
 The animals lived at different times. Most are from the Late Cretaceous. Megalodon lived long after the dinosaurs, and its fact card says so.
 
@@ -49,6 +52,9 @@ The animals lived at different times. Most are from the Late Cretaceous. Megalod
 - `js/textures.js`: grass, forest floor, sand, rock, bark, scales, ripples and leaves, all drawn on the GPU at the start. There are no image files.
 - `js/post.js`: light shafts, sun rays, ambient occlusion, bloom and the colour grade.
 - `js/beasts.js`: the animals. `SPECIES` holds their shape, colours, size, behaviour and facts.
+- `js/map.js`: the shape of the whole map: ground height, caves, limits, lava and the way from place to place. It draws nothing.
+- `js/caverns.js`: the inside of the caves and their mouths.
+- `js/journey.js`: the fire temple, the volcano shrine, the sunken city, the star stones and the star gate. `g.trip` holds one bit for each step.
 - `js/hero.js`, `js/world.js`, `js/alien.js`, `js/fish.js`: the hero, the island and sea, the alien story and the small fish.
 - `js/outfit.js`: the hero's clothes and hair.
 - `js/tribe.js`: the cave people, their camp and the raids.
