@@ -3,7 +3,7 @@ import { rng, noise, fbm, smooth, lerp, clamp, V, blob, tint, merge, rod, ball, 
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { uw, U, NOISE } from './water.js';
 import * as M from './map.js';
-import { REX, MEG, TEMPLE, CAVE, START, ISLES, MAP, MAPUV, TUNNELS, VOLCANO, LAVA, LAGOON, RIVERS, GATE, FIRETEMPLE } from './map.js';
+import { REX, MEG, TEMPLE, CAVE, START, ISLES, SKY, MAP, MAPUV, TUNNELS, VOLCANO, LAVA, LAGOON, RIVERS, GATE, FIRETEMPLE } from './map.js';
 
 export { REX, MEG, TEMPLE, CAVE, START, ISLES };
 const R = rng(77), TAU = Math.PI * 2;
@@ -149,7 +149,7 @@ export class World {
     const nest = []; for (let i = 0; i < 70; i++) { const a = R() * TAU, r = .62 + R() * .3, y = .06 + R() * .22, k = .6 + R() * .6; nest.push(rod(V(Math.cos(a) * r, y, Math.sin(a) * r), V(Math.cos(a + .7) * r, y + (R() - .3) * .16, Math.sin(a + .7) * r), .035, .02, [.36 * k, .24 * k, .12 * k], 4)); }
     const ng = merge(nest), nm = uw(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .9 })), eg = new THREE.SphereGeometry(1, 28, 20), p = eg.attributes.position; for (let i = 0; i < p.count; i++) { const y = p.getY(i), k = 1 - y * .16; p.setXYZ(i, p.getX(i) * .3 * k, y * .41 + .41, p.getZ(i) * .3 * k); } eg.computeVertexNormals();
     const beam = new THREE.ShaderMaterial({ uniforms: U, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, vertexShader: 'varying vec2 vUv;varying float vD;void main(){vUv=uv;vec4 p=modelViewMatrix*vec4(position,1.);vD=-p.z;gl_Position=projectionMatrix*p;}', fragmentShader: 'varying vec2 vUv;varying float vD;uniform float uTime;void main(){float a=pow(1.-vUv.y,2.)*smoothstep(0.,.2,vUv.y)*(.6+.4*sin(uTime*2.+vUv.x*18.));gl_FragColor=vec4(vec3(1.,.72,.25)*a*.5*exp(-vD*.008)*smoothstep(2.,7.,vD),1.);}' });
-    const cols = [[.95, .85, .62], [.45, .78, .85], [.95, .55, .5], [.6, .8, .42], [.75, .6, .92]], at = [[-14, -34], [6, -44], [-32, -38], [24, -36], [-46, -58], [40, -52], [-8, -70], [18, -84], [-62, -82], [-28, -98], [84, -48], [-92, -52], [6, -112], [-70, -112]], more = [[10, -157], [-112, -258], [-150, -350], [-62, -440], [22, -444], [84, -396], [44, -250], [VOLCANO.x - 11, VOLCANO.z - 10.8], [309, -110], [291, -128]];
+    const cols = [[.95, .85, .62], [.45, .78, .85], [.95, .55, .5], [.6, .8, .42], [.75, .6, .92]], at = [[-14, -34], [6, -44], [-32, -38], [24, -36], [-46, -58], [40, -52], [-8, -70], [18, -84], [-62, -82], [-28, -98], [84, -48], [-92, -52], [6, -112], [-70, -112]], more = [[10, -157], [-112, -258], [-150, -350], [-62, -440], [22, -444], [84, -396], [44, -250], [VOLCANO.x - 11, VOLCANO.z - 10.8], [309, -110], [291, -128], [94, -100], [-108, -110], [-88, M.coast(-88) - 9], [102, 134], [188, 8], [SKY.x + 5, SKY.z], [SKY.x - 4, SKY.z + 4], [SKY.x - 3, SKY.z - 5]];
     this.eggList = []; for (const i of ISLES) for (let k = 0; k < 3; k++) at.push([i.x + Math.cos(k * 2.1 + 1) * 5.2, i.z + Math.sin(k * 2.1 + 1) * 5.2]); at.push(...more); // new nests go last, so an old saved game still fits
     at.forEach(([x, z], i) => { for (const t of [...this.trees.map((t) => [t.x, t.z, t.r]), ...this.rocks.map((r) => [r.p.x, r.p.z, r.r])]) { const dx = x - t[0], dz = z - t[1], L = Math.hypot(dx, dz), m = t[2] + 1.3; if (L < m) { x = t[0] + dx / L * m; z = t[1] + dz / L * m; } }
       const o = new THREE.Group(), c = cols[i % 5], n = new THREE.Mesh(ng, nm), e = new THREE.Mesh(eg, uw(new THREE.MeshPhysicalMaterial({ color: new THREE.Color(...c), roughness: .35, clearcoat: .5 }), { color: 'float sp=smoothstep(.56,.62,fbm(vObj.xy*9.+vObj.z*11.));diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.25,.13,.08),sp*.75);', emis: 'totalEmissiveRadiance+=diffuseColor.rgb*(.16+.1*sin(uTime*3.));' })); e.position.y = .1; e.castShadow = n.castShadow = n.receiveShadow = true; o.add(n, e);
@@ -187,7 +187,7 @@ export class World {
   }
   over(x, z, y) { return M.over(x, z, y); }
   roof(x, z) { return M.roof(x, z); }
-  hold(p, m) { return M.hold(p, m); }
+  hold(p, m) { M.hold(p, m); if (this.bars) for (const b of this.bars) if (!b.open) { const dx = p.x - b.p.x, dz = p.z - b.p.z, L = Math.hypot(dx, dz); if (L < b.r && L > .01 && (b.ring || Math.abs(p.y - b.p.y) < 14)) { p.x += dx / L * (b.r - L); p.z += dz / L * (b.r - L); } } return p; } // bars: places that an animal has not opened yet
   inside(x, z, m) { return M.inside(x, z, m); }
   sort() { // Trees and rocks go into squares of 16 m, so an animal only checks the ones near it.
     this.grid = new Map(); this.count = this.trees.length + this.rocks.length; const add = (o, x, z, k) => { const q = Math.floor(x / 16) * 1000 + Math.floor(z / 16); let c = this.grid.get(q); if (!c) this.grid.set(q, c = [[], []]); c[k].push(o); }; for (const t of this.trees) add(t, t.x, t.z, 0); for (const t of this.rocks) add(t, t.p.x, t.p.z, 1); }

@@ -27,7 +27,7 @@ There are no names and no chat. The two devices connect directly to each other, 
 
 ## The story
 
-1. Find eggs, then feed a dinosaur to make a friend. At level 2 you can ride your friends.
+1. Find eggs, then feed a Triceratops to make a friend. At level 2 you can ride your friends.
 2. Find the alien device in the old temple and call the mother ship.
 3. Follow its light beams to five pieces of alien technology, in the jungle and under the sea. They give every friend lasers.
 4. Zap space rocks.
@@ -36,7 +36,7 @@ There are no names and no chat. The two devices connect directly to each other, 
 7. Fill the dino book with all 16 kinds. The finale starts: a parade on the beach, a flight in the mother ship, a rock storm, and a crystal cave with a giant egg. The secret dinosaur that hatches grows up, and can run, swim and fly.
 8. Beat the last boss: a huge robot T. rex. Zap its cannons, then its chest, then its head. Your friends come to help for the last part. When it is beaten, it turns good and you can ride it.
 
-The star gate then works both ways. A second sea cave also joins the sunken city to the home sea, and flyers can go over the mountains. Lava hurts, but it always throws the player back out.
+The star gate then works both ways. A second sea cave also joins the sunken city to the home sea, once a megalodon has broken the rocks in it. After the journey, flyers can go over the mountains. Lava hurts, but it always throws the player back out.
 
 Other baddies: egg thieves (zap or catch them), a giant crab that sleeps under the beach, and robot sharks in deep water. None of them can take away eggs or friends that you already have.
 
@@ -45,6 +45,24 @@ Things to zap, once the lasers are on and the player is riding: space rocks, cry
 Hunters charge, miss and get dizzy. Feed them then. Level 3 unlocks most hunters, level 4 T. rex and level 5 the megalodon. The game saves in the browser. A saved game from before the journey still loads: it goes on the journey next, then skips the steps that are done.
 
 The animals lived at different times. Most are from the Late Cretaceous. Megalodon lived long after the dinosaurs, and its fact card says so.
+
+## What each animal can do
+
+Animals become ready to be friends one kind at a time, as the story needs them. Each kind opens something that no other can. A sign with a picture shows which animal to bring.
+
+| Animal | Ability | Opens |
+|---|---|---|
+| Triceratops | Pushes rocks | The old temple |
+| Parasaurolophus | Toots a song | The singing stones |
+| Alamosaurus | Reaches high | The tall tower |
+| Ankylosaurus | Smashes with its tail | The glowing cave |
+| Pachycephalosaurus | Breaks walls | The fire temple's star stone |
+| Velociraptor | Jumps over lava | The path up the volcano |
+| Archelon | Swims past jellyfish | The sea cave |
+| Elasmosaurus, Xiphactinus, Cretoxyrhina | Lifts, races, bites | One star stone each in the sunken city |
+| Quetzalcoatlus | Flies | Sky Rock. It comes after the journey, so nobody can fly past the story |
+| T. rex, Carnotaurus, Spinosaurus, Mosasaurus | Roars, charges, digs, opens clams | One hidden egg each |
+| Megalodon | Breaks the biggest rocks | The second sea cave, and a hidden egg |
 
 ## Code
 
@@ -55,6 +73,7 @@ The animals lived at different times. Most are from the Late Cretaceous. Megalod
 - `js/map.js`: the shape of the whole map: ground height, caves, limits, lava and the way from place to place. It draws nothing.
 - `js/caverns.js`: the inside of the caves and their mouths.
 - `js/journey.js`: the fire temple, the volcano shrine, the sunken city, the star stones and the star gate. `g.trip` holds one bit for each step.
+- `js/jobs.js`: what each animal can do and the places that it opens. `g.jobs` holds one bit for each place.
 - `js/hero.js`, `js/world.js`, `js/alien.js`, `js/fish.js`: the hero, the island and sea, the alien story and the small fish.
 - `js/outfit.js`: the hero's clothes and hair.
 - `js/tribe.js`: the cave people, their camp and the raids.

@@ -4,6 +4,7 @@
 import { V, noise, fbm, smooth, lerp, clamp } from './geo.js';
 
 export const REX = V(62, 0, -84), MEG = V(0, 0, 128), TEMPLE = V(28, 0, -100), CAVE = V(-38, 0, -112), START = V(-6, 0, -22);
+export const SKY = V(-98, 0, 132); // a tower of rock in the sea. Only a flyer can get to the top
 export const ISLES = [V(58, 0, 82), V(-66, 0, 96)];
 export const MAP = { s: 760, x: 95, z: -150 };
 export const MAPUV = `vec2 mapUv(vec2 p){return (p-vec2(${MAP.x}.,${MAP.z}.))/${MAP.s}.+.5;}`;
@@ -70,7 +71,7 @@ export const TUNNELS = [
   new Tunnel('sea', FIRE, CITY, true, [[90, -323, 0, 8, 9], [112, -322, -13, 8, 9], [136, -312, -14, 8, 9], [162, -300, -16, 13.5, 11], [190, -291, -15, 8, 9], [212, -286, -16, 8, 9], [232, -282, 0, 8, 9]]),
   new Tunnel('home', CITY, HOME, true, [[262, -96, 0, 8, 9], [244, -66, -16, 8, 9], [216, -26, -15, 8, 9], [188, 8, -16, 12, 11], [160, 42, -15, 8, 9], [134, 64, -15, 8, 9], [106, 80, 0, 8, 9]])];
 export function height(x, z) {
-  let h = top(x, z); for (const t of TUNNELS) { if (t.far(x, z, 22)) continue; const d = t.near(x, z), w = t.get(3); if (d < w + 7) h = lerp(h, t.get(2) + (fbm(x * .3 + 7, z * .3 + 3) - .5) * .5, smooth(w + 7, w + .5, d)); }
+  let h = top(x, z); const q = Math.hypot(x - SKY.x, z - SKY.z); if (q < 34) { const a = Math.atan2(z - SKY.z, x - SKY.x), e = q + Math.sin(a * 3 + 1) * 1.6 + Math.sin(a * 7) * .8 + (noise(x * .35 + 9, z * .35) - .5) * 3, f = 45 + fbm(x * .2, z * .2 + 7) * 3; h = Math.max(h, lerp(-26, f, smooth(24, 13, e)), lerp(-26, 24, smooth(28, 19, e + Math.sin(a * 2) * 2))); } for (const t of TUNNELS) { if (t.far(x, z, 22)) continue; const d = t.near(x, z), w = t.get(3); if (d < w + 7) h = lerp(h, t.get(2) + (fbm(x * .3 + 7, z * .3 + 3) - .5) * .5, smooth(w + 7, w + .5, d)); }
   return h;
 }
 export const tunnelAt = (x, z, m = 0) => TUNNELS.find((t) => !t.far(x, z, 16 + m) && t.near(x, z) < t.get(3) + m && t.i >= t.s0 - m && t.i <= t.s1 + m);
@@ -84,6 +85,8 @@ export function edge(x, z) { // how far a point is outside the places where anyt
   let e = Math.min(home(x, z), fire(x, z) + 4, city(x, z) + 4); for (const t of TUNNELS) if (!t.far(x, z, 40)) e = Math.min(e, t.near(x, z) - t.get(3) + 1.2); return e; }
 export const inside = (x, z, m = 4) => Math.min(home(x, z), fire(x, z), city(x, z)) < -m;
 export function hold(p, m = 0) { for (let i = 0; i < 5; i++) { const e = edge(p.x, p.z) + m; if (e <= 0) return p; const a = (edge(p.x + .3, p.z) + m - e) / .3, b = (edge(p.x, p.z + .3) + m - e) / .3, L = Math.hypot(a, b) || 1; p.x -= a / L * (e + .01); p.z -= b / L * (e + .01); } return p; }
+export function pen(p) { // Before the star gate opens, the wind keeps flyers in the land they are in. Returns true when it pushes.
+  const f = (x, z) => Math.min(home(x, z), fire(x, z), city(x, z)) - 12, e = f(p.x, p.z); if (e <= 0) return false; const a = f(p.x + .5, p.z) - e, b = f(p.x, p.z + .5) - e, L = Math.hypot(a, b) || 1; p.x -= a / L * e; p.z -= b / L * e; return true; }
 export function uphill(p, k) { const a = height(p.x + .5, p.z) - height(p.x - .5, p.z), b = height(p.x, p.z + .5) - height(p.x, p.z - .5), L = Math.hypot(a, b) || 1; p.x += a / L * k; p.z += b / L * k; }
 export function lava(p) { const r = Math.hypot(p.x - VOLCANO.x, p.z - VOLCANO.z); if (r < 12.4) return p.y < LAVA + .7; if (r > 95) return false; for (const l of RIVERS) if (!l.far(p.x, p.z, 4) && l.near(p.x, p.z) < 1.7 && p.y < height(p.x, p.z) + .7) return true; return false; }
 
@@ -97,7 +100,7 @@ export function way(p, t, fly) { // The next point to head for. Flyers go straig
   if (Q && (Q.a === a || Q.b === a)) return along(Q, Q.a === a ? 3 : Q.n - 4);
   if (a !== b) { const L = TUNNELS.find((l) => (l.a === a && l.b === b) || (l.a === b && l.b === a)); return L.at(L.a === a ? 3 : L.n - 4, L.wet ? 3 : 1, w1); }
   if (a !== FIRE) return t; const x = p.x - VOLCANO.x, z = p.z - VOLCANO.z, r = Math.hypot(x, z), tx = t.x - VOLCANO.x, tz = t.z - VOLCANO.z;
-  if (t.y > 60) { if (r < 20 && p.y > 100) return t; if (r < 88 || ramp.near(p.x, p.z) < 7) { ramp.near(p.x, p.z); return ramp.at(ramp.i + 4, 1, w1); } return around(p, x, z, ramp.p[0][0] - VOLCANO.x, ramp.p[0][1] - VOLCANO.z) || ramp.at(1, 1, w1); }
+  if (t.y > 25) { ramp.near(t.x, t.z); const k = ramp.i; if (ramp.near(p.x, p.z) < 7 && Math.abs(ramp.i - k) < 5 && t.y < 100) return t; if (r < 20 && p.y > 100) return t; if (r < 88 || ramp.near(p.x, p.z) < 7) { ramp.near(p.x, p.z); return ramp.at(ramp.i + 4, 1, w1); } return around(p, x, z, ramp.p[0][0] - VOLCANO.x, ramp.p[0][1] - VOLCANO.z) || ramp.at(1, 1, w1); }
   return p.y > 14 ? t : around(p, x, z, tx, tz) || t;
 }
 function around(p, x, z, tx, tz) { const d = wrap(Math.atan2(tz, tx) - Math.atan2(z, x)); if (Math.abs(d) < .75) return null; const a = Math.atan2(z, x) + Math.sign(d) * .45, r = 98; w1.set(VOLCANO.x + Math.cos(a) * r, 0, VOLCANO.z + Math.sin(a) * r); w1.y = height(w1.x, w1.z) + 1; return w1; }

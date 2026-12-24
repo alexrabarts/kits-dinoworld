@@ -4,7 +4,7 @@ import { tube, skinAt, foil, merge, ball, cone, rod, tint, clamp, lerp, smooth, 
 import { uw } from './water.js';
 import { Shark } from './shark.js';
 import { REX, MEG, CAVE } from './world.js';
-import { uphill } from './map.js';
+import { uphill, pen } from './map.js';
 
 const GUM = [.42, .07, .08], TOOTH = [.95, .92, .8], CLAW = [.12, .1, .08], TAU = Math.PI * 2;
 const painter = (c) => (p, s, t, m) => {
@@ -180,7 +180,7 @@ export class Beast {
     if (calm && !['roam', 'follow'].includes(this.state)) this.set('roam');
     switch (this.state) {
       case 'roam': {
-        if (o.kind === 'air' && g.mode === 'play' && !g.swim && !g.mount && this.happy <= 0 && Math.hypot(g.pos.x - this.pos.x, g.pos.z - this.pos.z) < 18) { a2.set(g.pos.x + Math.sin(this.ph) * 3, g.pos.y + 1.9, g.pos.z + Math.cos(this.ph) * 3); const L = this.steer(a2, 1, 2, dt); this.speed = Math.min(6, L * .9); look = 1; break; }
+        if (o.kind === 'air' && g.ready?.(this.key) && g.mode === 'play' && !g.swim && !g.mount && this.happy <= 0 && Math.hypot(g.pos.x - this.pos.x, g.pos.z - this.pos.z) < 18) { a2.set(g.pos.x + Math.sin(this.ph) * 3, g.pos.y + 1.9, g.pos.z + Math.cos(this.ph) * 3); const L = this.steer(a2, 1, 2, dt); this.speed = Math.min(6, L * .9); look = 1; break; }
         if (this.happy > 0) { this.speed *= Math.exp(-dt * 6); look = 1; open = Math.max(0, Math.sin(this.happy * 5)) * .8; break; }
         if (this.friend && o.follow && land && !g.swim && !g.mount && h > 3 && h < 40) { this.steer(g.pos, h > 8 ? 9 : 5, 3, dt); break; }
         if (h < (o.kind === 'air' ? 10 : 6.5) && (calm || this.sleep > 0) && g.mode !== 'title') { look = 1; if (o.kind === 'land') { this.speed *= Math.exp(-dt * 5); break; } }
@@ -196,7 +196,7 @@ export class Beast {
   }
   move(dt, g) {
     const w = g.world, o = this.o, land = o.kind === 'land', low = this.pos.y < w.roof(this.pos.x, this.pos.z) && w.roof(this.pos.x, this.pos.z) < Infinity; /* in a cave */ this.happy = Math.max(0, this.happy - dt); this.dir.set(Math.sin(this.yaw) * Math.cos(this.pitch), Math.sin(this.pitch), Math.cos(this.yaw) * Math.cos(this.pitch)); this.pos.addScaledVector(this.dir, this.speed * dt);
-    if (land || o.kind === 'sea' || low) w.hold(this.pos, low ? 1 : 0); else { this.pos.x = clamp(this.pos.x, -165, 370); this.pos.z = clamp(this.pos.z, -465, 166); }
+    if (land || o.kind === 'sea' || low) w.hold(this.pos, low ? 1 : 0); else { this.pos.x = clamp(this.pos.x, -165, 370); this.pos.z = clamp(this.pos.z, -465, 166); if (!o.all && !(g.trip & 256) && pen(this.pos) && this.ridden) g.wind?.(); }
     if (land) { if (!(this.push > 0)) w.collide(this.pos, this.rad * .55, true); const y = w.height(this.pos.x, this.pos.z), min = o.wade ? -2 : -.5; if (y < min) uphill(this.pos, dt * 9 * Math.min(3, min - y + .4)); this.pos.y = Math.max(w.height(this.pos.x, this.pos.z), min); this.pitch = 0; }
     else if (o.kind === 'sea') { w.collide(this.pos, this.rad * .7); const y = w.height(this.pos.x, this.pos.z); if (y > -this.rad * 2 - 1) uphill(this.pos, -dt * 12); this.pos.y = Math.min(-this.rad * .55, w.roof(this.pos.x, this.pos.z) - this.rad, Math.max(this.pos.y, y + this.rad * .9)); }
     else if (o.all) { const y = w.over(this.pos.x, this.pos.z, this.pos.y); this.pos.y = Math.max(y, Math.min(this.pos.y, 140, low ? w.roof(this.pos.x, this.pos.z) - this.rad * 1.6 : 140)); }

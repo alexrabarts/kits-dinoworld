@@ -3,9 +3,10 @@ const c = (v) => Math.max(-1, Math.min(1, v));
 export function attach(g) {
   let n = 0;
   g.bot = (walk) => {
-    n++; const h = g.hunter, m = g.mount; let t = h ? h.pos : g.way(g.goals[g.goal].at()), i = { x: 0, y: 0, z: g.goal === 6, act: n % 20 === 0 && !!g.target?.go && !(m && g.target.b?.friend) && !(g.target.b?.friend && (g.goal > 6 || g.goal === 5 || g.goal === 4)) };
+    n++; const h = g.hunter, m = g.mount, L = g.lockNow(), T = g.target; let t = h ? h.pos : g.way(g.now().at()), i = { x: 0, y: 0, z: g.goal === 6, act: n % 20 === 0 && !!g.target?.go && !(m && g.target.b?.friend) && !(g.target.b?.friend && (g.goal > 6 || g.goal === 5 || g.goal === 4)) };
+    if (L) { i.off = !!m && m.key !== L.key; i.act = n % 20 === 0 && !!T?.go && (T.label === L.act || (!m && T.b?.key === L.key)); if (T?.go && T.label === L.act) return { ...i, x: 0, y: 0 }; } else {
     if (g.goal === 6 && !m) { i.act = n % 20 === 0; } if (m && g.goal === 3 && n % 20 === 0) i.act = false; if (m && (g.goal > 6 || g.goal === 4 || (g.goal === 5 && t?.y < 0))) i.off = true;
-    const J = g.goal >= 7 && g.goal <= 13; if (J && m) i.off = true; if (J && !m) { i.act = n % 20 === 0 && /star gate/.test(g.target?.label || '') && !!g.target.go; if (g.target?.go && /star gate/.test(g.target.label)) return { ...i, x: 0, y: 0 }; }
+    const J = g.goal >= 7 && g.goal <= 13; if (J && m) i.off = true; if (J && !m) { i.act = n % 20 === 0 && /star gate/.test(g.target?.label || '') && !!g.target.go; if (g.target?.go && /star gate/.test(g.target.label)) return { ...i, x: 0, y: 0 }; } }
     if (!t) return { ...i, x: .3, y: walk ? .6 : 0 };
     const dx = t.x - g.pos.x, dz = t.z - g.pos.z, dy = t.y - g.pos.y; let e = Math.atan2(dx, dz) - g.yaw; e = Math.atan2(Math.sin(e), Math.cos(e));
     const dodge = h && !h.dizzy; if (dodge) e += h.state === 'lunge' ? 1.5 : .9;
@@ -16,7 +17,7 @@ export function attach(g) {
 // Play to the last goal without drawing. Returns the time each goal was reached.
 export function run(limit = 1500, until = 16) {
   const g = window.game, log = []; attach(g); g.frozen = true; if (g.mode === 'title') document.getElementById('play').click(); let s = -1, h = g.hearts, hurts = 0, t = 0;
-  while (t < limit && g.goal < until) { g.mode = 'play'; g.step(1 / 60); t += 1 / 60; if (g.hearts < h) hurts++; h = g.hearts; if (g.goal * 10 + g.tech !== s) { s = g.goal * 10 + g.tech; log.push({ goal: g.goal, tech: g.tech, at: Math.round(t), hurts, level: g.level, eggs: g.eggs }); } }
+  while (t < limit && g.goal < until) { g.mode = 'play'; g.step(1 / 60); t += 1 / 60; if (g.hearts < h) hurts++; h = g.hearts; if (g.goal * 1e6 + g.tech * 1e5 + g.jobs !== s) { s = g.goal * 1e6 + g.tech * 1e5 + g.jobs; log.push({ goal: g.goal, jobs: g.jobs.toString(2), tech: g.tech, at: Math.round(t), hurts, level: g.level, eggs: g.eggs }); } }
   g.frozen = false; g.bot = null; return { log, done: g.goal >= until, t: Math.round(t), hurts, pos: g.pos.toArray().map((v) => +v.toFixed(1)), bad: !g.pos.toArray().every(Number.isFinite) };
 }
 // Play the finale from a full book: the parade, the ship, the rock storm, the cave, the egg and the ride on the secret friend.

@@ -63,7 +63,7 @@ export class Tech {
     this.list = [[-44, -88], [-90, -62], [82, -26], [34, 62], [-34, 74]].map(([x, z]) => { for (const t of [...world.trees.map((t) => [t.x, t.z, t.r]), ...world.rocks.map((r) => [r.p.x, r.p.z, r.r]), ...world.eggList.map((e) => [e.p.x, e.p.z, 1.5])]) { const dx = x - t[0], dz = z - t[1], L = Math.hypot(dx, dz) || 1, q = t[2] + 1.9; if (L < q) { x = t[0] + dx / L * q; z = t[1] + dz / L * q; } }
       const y = world.height(x, z), o = new THREE.Group(), c = new THREE.Mesh(g, m), b = new THREE.Mesh(pod, m), k = column(80 - y, .7, 3, .8, .24); o.position.set(x, y, z); c.position.y = 1.9; b.position.y = .15; c.castShadow = b.castShadow = true; k.renderOrder = 4; o.add(c, b, k); scene.add(o); return { o, c, k, p: V(x, y + 1.9, z), sea: y < 0, got: false }; });
   }
-  update(t, shown) { for (const q of this.list) { q.o.visible = shown; q.c.visible = q.k.visible = !q.got; q.c.rotation.y = t * 1.5; q.c.position.y = 1.9 + Math.sin(t * 2 + q.p.x) * .15; q.k.material.uniforms.t.value = t; } }
+  update(t, shown) { for (const q of this.list) { q.o.visible = shown; q.c.visible = q.k.visible = !q.got; q.c.rotation.y = t * 1.5; q.c.position.y = 1.9 + (q.up || 0) + Math.sin(t * 2 + q.p.x) * .15; q.k.material.uniforms.t.value = t; } }
 }
 
 const Y = V(0, 1, 0), d = V();
