@@ -108,7 +108,7 @@ export class Hero {
     if (mode === 'ride') { P.by = .1 + Math.sin(f * .5) * .012; P.bx = .12; P.a0 = [-.95, -.95]; P.a1 = [-.5, -.5]; P.l0 = [-1.1, -1.1]; P.l1 = [1.05, 1.05]; P.lz = 1.05; }
     this.u.uFlow.value += ((mode === 'idle' ? .06 : clamp(sp / 16, .1, 1)) - this.u.uFlow.value) * damp(4, dt);
     const k = damp(12, dt), g = this.p, L = (n, v) => (g[n] = g[n] === undefined ? v : g[n] + (v - g[n]) * k);
-    this.body.rotation.x = L('bx', P.bx); this.body.rotation.z = L('bz', mode === 'swim' ? 0 : -turn * .12 * A); this.body.position.y = L('by', P.by);
+    this.body.rotation.x = L('bx', P.bx); this.body.rotation.z = L('bz', mode === 'swim' ? 0 : turn * .12 * A); this.body.position.y = L('by', P.by);
     this.arms.forEach(([a, b], i) => { const q = i ? 1 : -1, wv = i && this.wave > 0; a.rotation.set(L('a' + i, wv ? -.1 : P.a0[i]), 0, L('z' + i, wv ? 2.6 + Math.sin(this.wave * 14) * .3 : q * P.az)); b.rotation.x = L('b' + i, wv ? -.2 : P.a1[i]); });
     this.legs.forEach(([a, b], i) => { a.rotation.set(L('l' + i, P.l0[i]), 0, L('m' + i, (i ? 1 : -1) * (P.lz || .02))); b.rotation.x = L('n' + i, P.l1[i]); });
     this.head.rotation.x = L('hx', P.hx); this.head.rotation.y = L('hy', -turn * .35); this.mask.visible = mode === 'swim' || this.wet; for (const x of this.fins) x.visible = mode === 'swim'; this.blink -= dt; for (const l of this.lids) l.rotation.x = lerp(-.52, .95, clamp(1 - Math.abs(this.blink - .08) / .08)); if (this.blink < 0) this.blink = 2 + Math.random() * 3;

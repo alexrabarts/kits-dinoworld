@@ -202,7 +202,7 @@ export class Beast {
     }
     this.sync(dt); if (this.stars) { this.stars.visible = !!this.dizzy; if (this.dizzy) { this.stars.rotation.y += dt * 4; this.stars.position.copy(this.mouth); this.stars.position.y = Math.max(this.stars.position.y, this.pos.y + (this.o.shark ? 1 : 0)) + this.rad * 1.3 + .4; } }
   }
-  sync() { const o = this.o; this.root.position.copy(this.pos); this.root.rotation.set(-this.pitch, this.yaw, o.kind === 'land' ? 0 : -this.roll * 1.2, 'YXZ'); const f = o.shark ? o.len * .42 : (o.neck.at[1] + o.neck.keys[o.neck.keys.length - 1][0] * .8) * this.k, y = o.shark ? 0 : (o.neck.at[0] + o.neck.keys[o.neck.keys.length - 2][1]) * this.k; this.mouth.copy(this.pos).addScaledVector(this.dir, f); this.mouth.y += y; }
+  sync() { const o = this.o; this.root.position.copy(this.pos); this.root.rotation.set(-this.pitch, this.yaw, o.kind === 'land' ? 0 : this.roll * 1.2, 'YXZ'); const f = o.shark ? o.len * .42 : (o.neck.at[1] + o.neck.keys[o.neck.keys.length - 1][0] * .8) * this.k, y = o.shark ? 0 : (o.neck.at[0] + o.neck.keys[o.neck.keys.length - 2][1]) * this.k; this.mouth.copy(this.pos).addScaledVector(this.dir, f); this.mouth.y += y; }
   seat(out) { const [r, z] = this.o.ride, y = this.o.body ? skinAt(this.o.body, z, Math.PI / 2).y + .03 / this.k : r; return (this.root.updateMatrixWorld(), (this.bod || this.root).localToWorld(out.set(0, y, z))); }
   remove() { this.scene.remove(this.root); if (this.stars) this.scene.remove(this.stars); }
 }
