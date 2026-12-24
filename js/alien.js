@@ -1,0 +1,73 @@
+// The alien story: a device in a temple ruin, the mother ship, the hidden technology, lasers and space rocks.
+import * as THREE from 'three';
+import { V, merge, tint, ball, rod, blob, fbm, noise, lerp, rng } from './geo.js';
+import { uw } from './water.js';
+import { TEMPLE } from './world.js';
+
+const CY = [.05, 2.4, 2.9], MT = [.34, .38, .44], TAU = Math.PI * 2, R = rng(41);
+const glow = (k = 1) => ({ emis: `totalEmissiveRadiance+=max(diffuseColor.rgb-.9,0.)*(1.1+.7*sin(uTime*3.+vObj.x*2.))*${k.toFixed(1)};` });
+const column = (h, r0, r1, pow, amp) => new THREE.Mesh(new THREE.CylinderGeometry(r1, r0, h, 28, 1, true).translate(0, h / 2, 0), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { t: { value: 0 } }, vertexShader: 'varying vec2 u;varying float d;void main(){u=uv;vec4 p=modelViewMatrix*vec4(position,1.);d=-p.z;gl_Position=projectionMatrix*p;}', fragmentShader: `varying vec2 u;varying float d;uniform float t;void main(){float a=(pow(1.-u.y,${pow.toFixed(1)})*.7+.3)*(.65+.35*sin(u.y*70.+t*6.))*${amp.toFixed(2)}*smoothstep(1.5,8.,d);gl_FragColor=vec4(vec3(.1,1.,.85)*a,1.);}` }));
+// Worn stone: moss on top, cracks, and alien glyphs that glow.
+const stone = () => uw(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .92 }), {
+  color: `vec3 wn=normalize((vec4(normalize(vNormal),0.)*viewMatrix).xyz);vec2 q=vec2(wPos.x+wPos.z,wPos.y);float a=fbm(q*1.3),b=fbm(q*4.+wPos.z);diffuseColor.rgb*=.55+a*.5+b*.45;diffuseColor.rgb*=1.-.55*smoothstep(.06,.0,abs(fbm(q*.9+7.)-.47));
+    diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(.06,.14,.02),vec3(.2,.3,.05),b),clamp(smoothstep(.35,.95,wn.y+a*.5)*.75+smoothstep(.55,.68,fbm(wPos.xz*.6+wPos.y*.5+3.))*.6,0.,.92));`,
+  normal: '{vec2 q=vec2(wPos.x+wPos.z,wPos.y);float h=fbm(q*2.2);normal=normalize(normal+vec3(h-fbm((q+vec2(.08,0.))*2.2),h-fbm((q+vec2(0.,.08))*2.2),0.)*3.2);}' });
+const box = (w, h, d, x, y, z, k = 1, ry = 0) => { const g = new THREE.BoxGeometry(w, h, d, 3, 3, 3), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const X = p.getX(i) * 3 / w, Y = p.getY(i) * 3 / h, Z = p.getZ(i) * 3 / d, c = (Math.abs(X) > 1.4) + (Math.abs(Y) > 1.4) + (Math.abs(Z) > 1.4), q = c > 1 ? .045 * c : 0, m = (noise(p.getX(i) * 2 + x * 3 + 90, p.getY(i) * 2 + z * 3 + 90) - .5) * .1; p.setXYZ(i, p.getX(i) - Math.sign(X) * q + m, p.getY(i) - Math.sign(Y) * q, p.getZ(i) - Math.sign(Z) * q + m); } g.computeVertexNormals(); return tint(g.rotateY(ry).translate(x, y, z), .56 * k, .5 * k, .4 * k); };
+function glyph(x, y, z, s, seed) { // A ring, a dot and short strokes, set just proud of the wall
+  const l = [tint(new THREE.TorusGeometry(s, s * .1, 6, 28, TAU * (.6 + .1 * (seed % 4))).rotateZ(seed * 1.3).translate(x, y, z), ...CY), ball(s * .22, x, y, z, CY, 8)]; for (let i = 0; i < 3; i++) { const a = seed * 2.1 + i * 2.2; l.push(rod(V(x + Math.cos(a) * s * 1.3, y + Math.sin(a) * s * 1.3, z), V(x + Math.cos(a) * s * 1.75, y + Math.sin(a) * s * 1.75, z), s * .09, s * .09, CY, 5)); } return l; }
+function gadget() { // One piece of alien technology
+  const l = [tint(new THREE.OctahedronGeometry(.42, 0).scale(1, 1.5, 1), ...CY)]; for (let i = 0; i < 3; i++) l.push(tint(new THREE.TorusGeometry(.78, .06, 8, 40, TAU * .82).rotateZ(i).rotateX(i * 1.05).rotateY(i * .7), ...MT)); for (let i = 0; i < 4; i++) { const a = i / 4 * TAU; l.push(rod(V(Math.cos(a) * .3, 0, Math.sin(a) * .3), V(Math.cos(a) * .95, 0, Math.sin(a) * .95), .05, .1, MT, 8), ball(.12, Math.cos(a) * .98, 0, Math.sin(a) * .98, [2.6, 1.7, .3], 8)); } return merge(l); }
+const techMat = () => uw(new THREE.MeshStandardMaterial({ vertexColors: true, metalness: .7, roughness: .25 }), glow());
+
+export class Temple {
+  constructor(scene, world) {
+    const y = world.height(TEMPLE.x, TEMPLE.z), L = [], G = [], hit = (x, z, r) => world.trees.push({ x: TEMPLE.x + x, z: TEMPLE.z + z, r }); this.p = V(TEMPLE.x, y + 2.1, TEMPLE.z); this.root = new THREE.Group(); this.root.position.set(TEMPLE.x, y, TEMPLE.z); scene.add(this.root);
+    for (let i = -4; i <= 4; i++) for (let j = -3; j <= 5; j++) if (R() > .16) L.push(box(1.9, .3, 1.9, i * 2 + R() * .1, -.1 - R() * .06, j * 2, .8 + R() * .3)); // floor
+    for (let k = 0; k < 6; k++) { const w = 17 - k * 2.7, d = 9.5 - k * 1.45; for (let i = 0; i < 6 - (k >> 1); i++) { const n = 6 - (k >> 1); if (k === 5 && i === 0) continue; L.push(box(w / n - .06, 1.5, d, (i + .5) / n * w - w / 2, .7 + k * 1.5, -11.5, .82 + R() * .3)); } } // stepped pyramid
+    for (const x of [-6.5, -3.2, 0, 3.2, 6.5]) hit(x, -11, 4.2);
+    L.push(box(3.4, 3.6, .5, 0, 1.8, -6.75, .5)); for (const s of [-1, 1]) L.push(box(.9, 4.2, 1.1, s * 2.1, 2.1, -6.6, 1.05)); L.push(box(5.6, .9, 1.3, 0, 4.6, -6.6, 1.1)); G.push(...glyph(0, 4.6, -5.93, .26, 3), ...glyph(0, 2.2, -6.47, .75, 1)); for (let i = 0; i < 8; i++) { const s = i % 2 ? 1 : -1, r = i >> 1; G.push(...glyph(s * (3.7 + (i % 3) * .3), 1 + r * 1.5, -6.72 - r * .72 + .02, .3, i + 2)); }
+    [[-7, 6, 5.2], [7, 6, 5.4], [-7, 1.2, 3], [7, 1.2, 5.2], [-7, -3.4, 5], [7, -3.4, 1.7]].forEach(([x, z, h], q) => { hit(x, z, .8); L.push(box(1.7, .5, 1.7, x, .25, z, 1.05)); for (let i = 0; i * .95 < h - .5; i++) L.push(tint(new THREE.CylinderGeometry(.56, .6, .93, 14).rotateY(R()).translate(x + (R() - .5) * .12, .97 + i * .95, z + (R() - .5) * .12), .56, .5, .4)); if (h > 4.5) L.push(box(1.7, .45, 1.7, x, h + .2, z, 1.1, R() * .2)); G.push(...glyph(x, 1.7, z + .6, .2, q + 1)); });
+    L.push(box(15.8, .7, 1.4, 0, 5.95, 6, 1.05)); for (const [x, z, a] of [[-4.3, 3.8, .5], [4.6, -1.6, 2]]) for (let i = 0; i < 3; i++) L.push(tint(new THREE.CylinderGeometry(.56, .58, .95, 14).rotateZ(Math.PI / 2).rotateY(a).translate(x + Math.cos(a) * i, .52, z - Math.sin(a) * i), .52, .47, .38)); hit(-3.6, 3.3, 1); hit(4.2, -2.4, 1);
+    L.push(box(2.3, .4, 2.3, 0, .2, 0, .9), box(1.5, .8, 1.5, 0, .75, 0, 1.05), box(1.9, .25, 1.9, 0, 1.25, 0, 1.15)); hit(0, 0, 1.15); G.push(...glyph(0, .77, .8, .2, 2));
+    for (const [l, m] of [[L, stone()], [G, uw(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .5 }), glow(.8))]]) { const o = new THREE.Mesh(merge(l), m); o.castShadow = o.receiveShadow = true; this.root.add(o); }
+    this.device = new THREE.Mesh(gadget(), techMat()); this.device.scale.setScalar(.6); this.device.position.set(0, 2.15, 0); this.root.add(this.device); this.beam = column(26, .5, .9, 1.6, .3); this.beam.position.y = 1.4; this.beam.renderOrder = 4; this.root.add(this.beam);
+  }
+  update(t, found) { this.device.visible = this.beam.visible = !found; this.device.rotation.y = t * 1.2; this.device.position.y = 2.15 + Math.sin(t * 2) * .1; this.beam.material.uniforms.t.value = t; }
+}
+export class MotherShip {
+  constructor(scene) {
+    const l = [tint(new THREE.LatheGeometry([[0, -1.1], [1.2, -1.15], [1.5, -.85], [3.4, -.45], [5.4, 0], [5.5, .14], [3.6, .55], [2.1, .95], [1.9, 1]].map((p) => new THREE.Vector2(...p)), 96), (x, y, z) => { const k = .7 + .3 * (Math.cos(Math.atan2(z, x) * 32) > .2) - (Math.hypot(x, z) % .55 < .05 ? .3 : 0); return MT.map((v) => v * k); }), tint(new THREE.TorusGeometry(1.35, .1, 8, 60).rotateX(Math.PI / 2).translate(0, -1, 0), ...CY), tint(new THREE.TorusGeometry(3.4, .05, 8, 90).rotateX(Math.PI / 2).translate(0, -.46, 0), ...CY)];
+    for (let i = 0; i < 30; i++) { const a = i / 30 * TAU; l.push(ball(.1, Math.cos(a) * 5.45, .06, Math.sin(a) * 5.45, i % 3 ? CY : [2.8, 1.6, .3], 8)); if (i % 3 === 0) l.push(rod(V(Math.cos(a) * 1.6, -.9, Math.sin(a) * 1.6), V(Math.cos(a) * 4.6, -.24, Math.sin(a) * 4.6), .09, .05, [.2, .23, .28], 6)); }
+    this.root = new THREE.Group(); this.root.scale.setScalar(5.5); this.root.visible = false; scene.add(this.root); this.root.add(new THREE.Mesh(merge(l), uw(new THREE.MeshStandardMaterial({ vertexColors: true, metalness: .6, roughness: .32 }), glow())), new THREE.Mesh(new THREE.SphereGeometry(1.95, 36, 18, 0, TAU, 0, Math.PI / 2).translate(0, .95, 0), new THREE.MeshPhysicalMaterial({ color: 0x7dffd8, emissive: 0x18c9a4, transparent: true, opacity: .55, roughness: .05, depthWrite: false })));
+    this.pos = this.root.position; this.k = 0; this.home = V(6, 78, -40); }
+  update(dt, t, on) { this.root.visible = on; if (!on) { this.k = 0; return; } this.k = Math.min(1, this.k + dt / 4.5); const e = 1 - Math.pow(1 - this.k, 3); this.pos.set(this.home.x + (1 - e) * 90, this.home.y + (1 - e) * 190 + Math.sin(t * .5) * 1.5, this.home.z - (1 - e) * 260); this.root.rotation.set(Math.sin(t * .3) * .05, t * .22, Math.cos(t * .37) * .05); }
+}
+export class Tech {
+  constructor(scene, world) {
+    const g = gadget(), m = techMat(), pod = merge([tint(new THREE.CylinderGeometry(1, 1.35, .5, 8), ...MT.map((v) => v * .7)), tint(new THREE.TorusGeometry(1, .07, 6, 40).rotateX(Math.PI / 2).translate(0, .26, 0), ...CY)]);
+    this.list = [[-44, -88], [-90, -62], [82, -26], [34, 62], [-34, 74]].map(([x, z]) => { for (const t of [...world.trees.map((t) => [t.x, t.z, t.r]), ...world.rocks.map((r) => [r.p.x, r.p.z, r.r]), ...world.eggList.map((e) => [e.p.x, e.p.z, 1.5])]) { const dx = x - t[0], dz = z - t[1], L = Math.hypot(dx, dz) || 1, q = t[2] + 1.9; if (L < q) { x = t[0] + dx / L * q; z = t[1] + dz / L * q; } }
+      const y = world.height(x, z), o = new THREE.Group(), c = new THREE.Mesh(g, m), b = new THREE.Mesh(pod, m), k = column(80 - y, .7, 3, .8, .24); o.position.set(x, y, z); c.position.y = 1.9; b.position.y = .15; c.castShadow = b.castShadow = true; k.renderOrder = 4; o.add(c, b, k); scene.add(o); return { o, c, k, p: V(x, y + 1.9, z), sea: y < 0, got: false }; });
+  }
+  update(t, shown) { for (const q of this.list) { q.o.visible = shown; q.c.visible = q.k.visible = !q.got; q.c.rotation.y = t * 1.5; q.c.position.y = 1.9 + Math.sin(t * 2 + q.p.x) * .15; q.k.material.uniforms.t.value = t; } }
+}
+
+const Y = V(0, 1, 0), d = V();
+export class Lasers {
+  constructor(scene) { const g = new THREE.CylinderGeometry(1, 1, 1, 10, 1, true).translate(0, .5, 0); this.b = Array.from({ length: 12 }, () => { const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: new THREE.Color(.3, 5, 6), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })); m.visible = false; m.frustumCulled = false; m.renderOrder = 7; scene.add(m); return { m, t: 0 }; }); this.i = 0; }
+  shoot(a, b, w = .09) { const q = this.b[this.i = (this.i + 1) % this.b.length]; d.copy(b).sub(a); q.w = w; q.l = d.length(); q.m.position.copy(a); q.m.quaternion.setFromUnitVectors(Y, d.normalize()); q.t = 1; q.m.visible = true; }
+  update(dt) { for (const q of this.b) if (q.t > 0) { q.t -= dt * 6; q.m.visible = q.t > 0; q.m.scale.set(q.w * Math.max(.01, q.t), q.l, q.w * Math.max(.01, q.t)); q.m.material.opacity = Math.max(0, q.t); } }
+}
+export class Rocks {
+  constructor(scene, g) {
+    this.g = g; this.wait = 3; const geo = blob(5, (v) => { v.multiplyScalar(.7 + fbm(v.x * 2 + 20, v.y * 2 + v.z + 20) * .6); });
+    const mat = uw(new THREE.MeshStandardMaterial({ color: 0x3a2a24, roughness: .9 }), { emis: 'float cr=fbm(vObj.xy*3.+vObj.z*2.5+4.);totalEmissiveRadiance+=vec3(5.,1.1,.12)*smoothstep(.07,.0,abs(cr-.47))+vec3(.9,.2,.03)*.35;' });
+    this.list = Array.from({ length: 5 }, () => { const m = new THREE.Mesh(geo, mat); m.visible = false; m.frustumCulled = false; scene.add(m); return { m, on: false, p: m.position, v: V() }; });
+  }
+  clear() { for (const r of this.list) { r.on = r.m.visible = false; } }
+  boom(r, hit) { const { fx, audio } = this.g; r.on = r.m.visible = false; audio.boom(); fx.burst(r.p, 46, { kind: 1, col: hit ? [.3, 1, 1] : [1, .5, .12], size: 1.7, spd: 18, life: .8 }); fx.burst(r.p, 24, { kind: 2, col: [.45, .36, .3], size: 1.6, spd: 8, life: 1.3 }); fx.ring(r.p, hit ? 9 : 6, hit ? [.3, 1.4, 1.6] : [1.5, .6, .15], .7, !hit); }
+  update(dt, on) {
+    const g = this.g, w = g.world; this.wait -= dt;
+    if (on && this.wait < 0) { const r = this.list.find((q) => !q.on); this.wait = 2.6 + Math.random() * 2; if (r) { const a = g.yaw + (Math.random() - .5) * 1.5, k = 26 + Math.random() * 26, x = g.pos.x + Math.sin(a) * k, z = g.pos.z + Math.cos(a) * k, T = 7, to = V(x, w.height(x, z), z); const deep = g.pos.y < -2; r.p.set(x + Math.sin(a) * 45, deep ? 6 : 62, z + Math.cos(a) * 45); r.v.copy(to).sub(r.p).multiplyScalar(1 / T); r.s = 1.5 + Math.random(); r.m.scale.setScalar(r.s); r.on = r.m.visible = true; } }
+    for (const r of this.list) if (r.on) { r.p.addScaledVector(r.v, dt); r.m.rotation.x += dt * 2; r.m.rotation.y += dt * 1.3; for (let i = 0; i < 2; i++) g.fx.add(r.p.clone().add(V(Math.random() - .5, Math.random() - .5, Math.random() - .5)), V().copy(r.v).multiplyScalar(-.25), lerp(1.2, 2.6, Math.random()), .8, 1, [1, .45, .1]); if (r.p.y < w.height(r.p.x, r.p.z) + .5) { const near = r.p.distanceTo(g.mid); this.boom(r); if (near < 40) g.shake(.5 * (1 - near / 40)); if (near < 4.5) g.hurt(r.p); } }
+  }
+}

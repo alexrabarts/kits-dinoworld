@@ -1,0 +1,140 @@
+// One light model for land and sea. Every lit material goes through uw(), which works out
+// how much of the view ray is air and how much is water, so the shoreline needs no special case.
+// The sea surface is y = 0.
+import * as THREE from 'three';
+
+export const SURF = 0;
+export const SUN = new THREE.Vector3(0.62, 0.78, 0.42).normalize();
+const c = (r, g, b) => ({ value: new THREE.Color().setRGB(r, g, b) });
+export const U = {
+  uTime: { value: 0 }, uCaus: { value: null }, uSun: { value: SUN }, uDen: { value: 1 }, uH: { value: null },
+  uDeep: c(0.002, 0.024, 0.075), uMid: c(0.004, 0.098, 0.2), uLight: c(0.075, 0.42, 0.54), uTint: c(1, 1, 1),
+};
+export const MOODS = {
+  day:   { deep: [0.002, 0.024, 0.075], mid: [0.004, 0.098, 0.2], light: [0.075, 0.42, 0.54], tint: [1, 1, 1], den: 1, sun: 1 },
+  rex:   { deep: [0.002, 0.024, 0.075], mid: [0.004, 0.098, 0.2], light: [0.075, 0.42, 0.54], tint: [1.05, 0.68, 0.5], den: 1, sun: 0.8 },
+  meg:   { deep: [0.004, 0.01, 0.05], mid: [0.01, 0.055, 0.15], light: [0.07, 0.3, 0.52], tint: [0.7, 0.75, 0.95], den: 0.85, sun: 0.5 },
+  party: { deep: [0.0, 0.04, 0.1], mid: [0.01, 0.15, 0.25], light: [0.2, 0.6, 0.6], tint: [1.1, 1, 0.92], den: 0.8, sun: 1.1 },
+};
+export const light = { sun: 1 };
+let mood = MOODS.day;
+export const setMood = (n) => { mood = MOODS[n]; };
+const tmp = new THREE.Color();
+export function updateMood(dt) {
+  const k = 1 - Math.exp(-dt * 0.9);
+  for (const [u, m] of [['uDeep', 'deep'], ['uMid', 'mid'], ['uLight', 'light'], ['uTint', 'tint']]) U[u].value.lerp(tmp.setRGB(...mood[m]), k);
+  light.sun += (mood.sun - light.sun) * k; U.uDen.value += (mood.den - U.uDen.value) * k;
+}
+export const NOISE = /* glsl */`
+float h21(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
+float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
+  return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x),f.y);}
+float fbm(vec2 p){return vn(p)*.5+vn(p*2.03+7.1)*.25+vn(p*4.1+3.7)*.125+vn(p*8.2)*.0625;}
+float cells(vec2 p){vec2 i=floor(p),f=fract(p);float m=9.,m2=9.;for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){vec2 g=vec2(x,y);vec2 o=vec2(h21(i+g),h21(i+g+17.3));float d=length(g+o-f);if(d<m){m2=m;m=d;}else m2=min(m2,d);}return m2-m;}`;
+export const WATER = /* glsl */`
+uniform float uTime,uDen;uniform sampler2D uCaus;uniform vec3 uSun,uDeep,uMid,uLight,uTint;
+vec3 skyCol(vec3 d){
+  float h=max(d.y,0.);
+  vec3 c=mix(vec3(.74,.62,.5),vec3(.3,.55,.78),smoothstep(0.,.17,h));
+  c=mix(c,vec3(.075,.25,.6),smoothstep(.12,.85,h));
+  float s=max(dot(d,uSun),0.);
+  c+=vec3(1.,.72,.4)*(pow(s,6.)*.22+pow(s,40.)*.35);
+  return c*uTint;
+}
+vec3 waterCol(vec3 d,float y){
+  float h=d.y*.5+.5;
+  vec3 c=mix(uDeep,uMid,smoothstep(.12,.56,h));
+  c=mix(c,uLight,smoothstep(.55,1.05,h)*.8);
+  float s=max(dot(d,uSun),0.);
+  c+=uLight*(pow(s,5.)*.28+pow(s,30.)*.5);
+  return c*mix(.55,1.15,clamp((y+36.)/36.,0.,1.));
+}
+vec3 inAir(vec3 col,float a,vec3 d){return mix(skyCol(normalize(vec3(d.x,max(d.y,.0)+.02,d.z)))*.92,col,exp(-a*.003));}
+vec3 waterFog(vec3 col,vec3 wp){
+  vec3 v=wp-cameraPosition;float D=max(length(v),.001);vec3 d=v/D;float cy=cameraPosition.y,f;
+  if(cy<0.&&wp.y<=0.)f=1.;else if(cy>=0.&&wp.y>=0.)f=0.;else f=cy<0.?cy/(cy-wp.y):wp.y/(wp.y-cy);
+  float dw=D*f,da=D-dw;
+  if(cy>=0.){vec3 T=exp(-dw*vec3(.3,.085,.07));col=col*T+(mix(uMid,uLight,.42)*1.25)*(1.-T);return inAir(col,da,d);}
+  col=mix(col,inAir(col,da,d),step(.001,da));
+  vec3 T=exp(-dw*uDen*vec3(.024,.0135,.0112));return col*T+waterCol(d,cy)*(1.-T);
+}
+float caustic(vec3 wp,float lod){vec2 uv=(wp.xz-uSun.xz/uSun.y*wp.y)*.05;return textureLod(uCaus,uv,lod).r;}`;
+
+export function uw(mat, o = {}) {
+  mat.onBeforeCompile = (s) => {
+    Object.assign(s.uniforms, U, o.uniforms || {});
+    s.vertexShader = s.vertexShader
+      .replace('#include <common>', `#include <common>\nuniform float uTime;varying vec3 vObj;${o.vpars || ''}`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>\nvObj=position;${o.vert || ''}`);
+    s.fragmentShader = s.fragmentShader
+      .replace('#include <common>', `#include <common>\nvarying vec3 vObj;${WATER}${NOISE}${o.fpars || ''}`)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+        vec3 wPos=cameraPosition-(vec4(vViewPosition,0.)*viewMatrix).xyz;${o.color || ''}
+        diffuseColor.rgb*=1.-.35*smoothstep(.45,.0,wPos.y)*smoothstep(-.6,.0,wPos.y);`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${o.normal || ''}`)
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n${o.emis || ''}`)
+      .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+        {float un=smoothstep(.05,-.4,wPos.y);float cl=.62+.5*smoothstep(.32,.6,fbm(wPos.xz*.014+uTime*.012));
+        float k=mix(cl,.42+caustic(wPos,0.)*3.,un);reflectedLight.directDiffuse*=k;reflectedLight.directSpecular*=k;}`)
+      .replace('#include <opaque_fragment>', `
+        {float nd=clamp(dot(normal,normalize(vViewPosition)),0.,1.);float rf=pow(1.-nd,3.);
+        float upk=.4+.6*clamp((vec4(normal,0.)*viewMatrix).y+.4,0.,1.);
+        outgoingLight+=rf*upk*mix(vec3(.3,.26,.2)*uTint*diffuseColor.rgb*2.,uLight*.35,step(wPos.y,0.));${o.rim || ''}}
+        #include <opaque_fragment>
+        gl_FragColor.rgb=waterFog(gl_FragColor.rgb,wPos);`);
+  };
+  const key = JSON.stringify([o.vpars, o.vert, o.fpars, o.color, o.normal, o.emis, o.rim]);
+  mat.customProgramCacheKey = () => key;
+  return mat;
+}
+export class Caustics {
+  constructor(size = 512) {
+    this.rt = new THREE.WebGLRenderTarget(size, size, { wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, depthBuffer: false });
+    this.rt.texture.anisotropy = 4; U.uCaus.value = this.rt.texture;
+    this.mat = new THREE.ShaderMaterial({ uniforms: { uTime: U.uTime }, depthTest: false,
+      vertexShader: 'varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}',
+      fragmentShader: `varying vec2 vUv;uniform float uTime;
+      void main(){float t0=uTime*.55+23.;vec2 p=mod(vUv*6.2831853,6.2831853)-250.;vec2 i=p;float c=1.;
+        for(int n=0;n<5;n++){float t=t0*(1.-3.5/float(n+1));
+          i=p+vec2(cos(t-i.x)+sin(t+i.y),sin(t-i.y)+cos(t+i.x));
+          c+=1./length(vec2(p.x/(sin(i.x+t)/.005),p.y/(cos(i.y+t)/.005)));}
+        c/=5.;c=1.17-pow(c,1.4);gl_FragColor=vec4(vec3(clamp(pow(abs(c),8.),0.,1.)),1.);}` });
+    this.scene = new THREE.Scene(); this.cam = new THREE.Camera();
+    const q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.mat); q.frustumCulled = false; this.scene.add(q);
+  }
+  render(r) { r.setRenderTarget(this.rt); r.render(this.scene, this.cam); }
+}
+const VW = 'varying vec3 vW;void main(){vW=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.);}';
+const WAVE = 'float wave(vec2 p){return fbm(p*.11+uTime*.13)*2.4+fbm(p*.3-uTime*.2)*.9+vn(p*1.1+uTime*.5)*.16;}';
+export function makeSurface(scene) {
+  const sky = new THREE.Mesh(new THREE.SphereGeometry(700, 40, 24), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, uniforms: U, vertexShader: VW,
+    fragmentShader: `${WATER}${NOISE}varying vec3 vW;void main(){vec3 d=normalize(vW-cameraPosition);
+      if(cameraPosition.y<0.){gl_FragColor=vec4(waterCol(d,cameraPosition.y),1.);return;}
+      vec3 c=skyCol(d);float s=max(dot(d,uSun),0.);
+      if(d.y>.01){vec2 p=d.xz/(d.y+.12);float n=fbm(p*1.1+uTime*.008),m=fbm(p*2.7+n*1.5-uTime*.012);float k=smoothstep(.42,.72,n*.75+m*.4)*smoothstep(.01,.16,d.y);
+        float lit=fbm(p*1.1+uTime*.008+uSun.xz*.22);vec3 cl=mix(vec3(1.05,.93,.82),vec3(.55,.52,.6),smoothstep(-.05,.16,n-lit+.06))*uTint;c=mix(c,cl+vec3(1.,.7,.4)*pow(s,14.)*.5,k*.85);}
+      c+=vec3(1.,.86,.6)*(smoothstep(.9994,.9998,s)*24.+pow(s,500.)*3.);gl_FragColor=vec4(c,1.);}` }));
+  sky.renderOrder = -10; sky.frustumCulled = false;
+  const plane = () => new THREE.PlaneGeometry(1300, 1300).rotateX(-Math.PI / 2);
+  // From below: a Snell window, with total reflection outside it.
+  const below = new THREE.Mesh(plane(), new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: U, vertexShader: VW, fragmentShader: `${WATER}${NOISE}varying vec3 vW;${WAVE}
+    void main(){vec2 p=vW.xz;float e=.25,h=wave(p);vec3 n=normalize(vec3((wave(p+vec2(e,0))-h)/e*.8,-1.,(wave(p+vec2(0,e))-h)/e*.8));
+      vec3 v=normalize(vW-cameraPosition);float nd=abs(dot(n,v)),win=smoothstep(.6,.78,nd);
+      vec3 sky=mix(vec3(.35,.8,.95),vec3(.9,1.,1.),smoothstep(.3,1.,nd))*uLight*2.1;float sun=pow(max(dot(normalize(v+n*-.35),uSun),0.),90.);
+      vec3 col=mix(waterCol(reflect(v,n),-10.)*1.15,sky,win)+vec3(1.,.96,.82)*sun*7.+uLight*pow(caustic(vec3(p.x,0.,p.y),1.),1.5)*.5;
+      gl_FragColor=vec4(waterFog(col,vW-vec3(0.,.001,0.)),1.);}` }));
+  // From above: sky reflection by Fresnel over the real sea bed, and foam where the bed is shallow.
+  const above = new THREE.Mesh(plane(), new THREE.ShaderMaterial({ uniforms: U, transparent: true, depthWrite: true, premultipliedAlpha: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, vertexShader: VW,
+    fragmentShader: `${WATER}${NOISE}uniform sampler2D uH;varying vec3 vW;${WAVE}
+    void main(){vec2 p=vW.xz;vec3 v=vW-cameraPosition;float D=length(v);v/=D;float e=.12+D*.004,h=wave(p),k=.42/(1.+D*.012);
+      vec3 n=normalize(vec3(-(wave(p+vec2(e,0))-h)/e*k,1.,-(wave(p+vec2(0,e))-h)/e*k));
+      vec2 u=p/460.+.5;float inb=step(0.,u.x)*step(u.x,1.)*step(0.,u.y)*step(u.y,1.);float dep=mix(40.,max(-texture2D(uH,u).r,0.),inb);
+      float f=.02+.98*pow(1.-max(dot(n,-v),0.),5.);vec3 r=reflect(v,n);r.y=abs(r.y);
+      vec3 col=skyCol(r)*f;float s=max(dot(r,uSun),0.);col+=vec3(1.,.82,.55)*(pow(s,420.)*22.+pow(s,60.)*.35);
+      f*=.8;float a=f;float deep=smoothstep(1.5,16.,dep)*.94;vec3 body=mix(uLight*.55+uMid,uDeep*2.5,smoothstep(8.,34.,dep))+uLight*.16*smoothstep(1.2,2.3,h);col+=body*deep*(1.-f);a=mix(f,1.,deep);
+      float w1=sin(dep*5.2-uTime*1.5+vn(p*.25)*5.),nz=fbm(p*.9+vec2(uTime*.12,0.)),fo=smoothstep(1.5,.0,dep)*smoothstep(.15,.95,w1*.5+nz)+smoothstep(.3,.02,dep)*.8;fo=clamp(fo*(.45+nz),0.,1.);
+      col=mix(col,vec3(.95,.95,.9)*uTint,fo);a=mix(a,1.,fo);
+      vec3 fg=skyCol(normalize(vec3(v.x,.02,v.z)))*.92;float T=exp(-D*.003);gl_FragColor=vec4(mix(fg*a,col,T),a);}` }));
+  above.renderOrder = 2; scene.add(sky, below, above);
+  return { sky, update(y) { above.visible = y >= 0; below.visible = y < 0; } };
+}
