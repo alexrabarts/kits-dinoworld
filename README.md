@@ -68,7 +68,7 @@ There are no model, texture or sound files. Render scale drops by itself on slow
 
 ## Test
 
-`just test` checks the syntax. To play the story automatically, run this in the browser console:
+Run `just stamp` after a change to a script or style file. It puts file versions in `index.html`, so a browser never mixes old and new files. `just test` checks the syntax and the versions. To play the story automatically, run this in the browser console:
 
     await import('./bot.js').then(m => m.run())
 
