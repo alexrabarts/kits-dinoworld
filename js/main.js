@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { Net, LOOKS, tidy } from './net.js';
 import { U, SUN, Caustics, makeSurface, updateMood, setMood, light, WATER } from './water.js';
 import { Post } from './post.js';
+import { makeTextures } from './textures.js';
 import { World, REX, MEG, START, CAVE } from './world.js';
 import { Beast, SPECIES, KEYS, BABY } from './beasts.js';
 import { Parade, Cave, Zaps, Fireworks } from './finale.js';
@@ -24,7 +25,7 @@ const caustics = new Caustics(), sea = makeSurface(scene);
 { // Reflections come from a tiny copy of the sky.
   const s = new THREE.Scene(); s.add(new THREE.Mesh(new THREE.SphereGeometry(50, 32, 16), new THREE.ShaderMaterial({ side: THREE.BackSide, uniforms: U, vertexShader: 'varying vec3 v;void main(){v=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: `${WATER}varying vec3 v;void main(){vec3 d=normalize(v);gl_FragColor=vec4(mix(skyCol(d),vec3(.13,.13,.06),smoothstep(.05,-.15,d.y)),1.);}` })));
   const p = new THREE.PMREMGenerator(renderer); scene.environment = p.fromScene(s, .02).texture; p.dispose(); }
-const world = new World(scene), fx = new FX(scene), audio = new Audio(), hero = new Hero(scene), fish = new Fishes(scene, world), post = new Post(renderer), temple = new Temple(scene, world), ship = new MotherShip(scene), tech = new Tech(scene, world), lasers = new Lasers(scene);
+const world = new World(scene, makeTextures(renderer, matchMedia('(pointer:coarse)').matches)), fx = new FX(scene), audio = new Audio(), hero = new Hero(scene), fish = new Fishes(scene, world), post = new Post(renderer), temple = new Temple(scene, world), ship = new MotherShip(scene), tech = new Tech(scene, world), lasers = new Lasers(scene);
 
 const HEARTS = 5, LEVELS = [0, 30, 70, 120, 180, 260, 360, 480], ROCKS = 8, EGGS = world.eggList.length;
 const START_POS = V(START.x, world.height(START.x, START.z), START.z);

@@ -46,6 +46,7 @@ The animals lived at different times. Most are from the Late Cretaceous. Megalod
 ## Code
 
 - `js/water.js`: one light model for air and sea. Every lit material goes through `uw()`.
+- `js/textures.js`: grass, forest floor, sand, rock, bark, scales, ripples and leaves, all drawn on the GPU at the start. There are no image files.
 - `js/post.js`: light shafts, sun rays, ambient occlusion, bloom and the colour grade.
 - `js/beasts.js`: the animals. `SPECIES` holds their shape, colours, size, behaviour and facts.
 - `js/hero.js`, `js/world.js`, `js/alien.js`, `js/fish.js`: the hero, the island and sea, the alien story and the small fish.

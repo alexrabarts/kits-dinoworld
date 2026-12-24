@@ -134,8 +134,8 @@ export class Beast {
       const m = models(key), sea = o.kind === 'sea', L = o.len; this.u.uK.value = sea ? 4.2 / L : 2.6 / L; this.u.uZ.value = sea ? L * .06 : -L * .06; this.u.uAmp.value = (sea ? 1.1 : .55) / L;
       const mat = (sway) => uw(new THREE.MeshPhysicalMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: sea ? .38 : .66, clearcoat: sea ? .4 : 0, clearcoatRoughness: .35 }), { uniforms: this.u, vpars: VP, vert: sway ? SWAY : '', fpars: FP,
         // Scales soften, then fade to their average, before the gaps between them are thinner than a pixel.
-        color: 'vec2 sq=vec2(vObj.z+vObj.x*.6,vObj.y+vObj.x*.5)*uS*3.;float fw=length(fwidth(sq)),sf=1.-smoothstep(.1,.34,fw);float sc=sf>0.?smoothstep(.02-fw*.5,.22+fw,cells(sq)):.85;diffuseColor.rgb*=mix(1.02,.62+.48*sc,sf);',
-        normal: 'float sn=1.-smoothstep(.05,.2,fw);if(sn>0.){float q=cells(sq+vec2(.12,0.)),r=cells(sq+vec2(0.,.12)),q0=cells(sq);normal=normalize(normal+vec3(q0-q,q0-r,0.)*1.1*sn);}',
+        color: 'vec2 sq=vec2(vObj.z+vObj.x*.6,vObj.y+vObj.x*.5)*uS*3.;vec2 su=sq/12.;vec4 sc=tA(5.,su),sn=tN(5.,su);diffuseColor.rgb*=(.38+1.05*sc.r)*mix(.8,1.04,sn.z);',
+        normal: 'normal=bend(normal,su,sn.xy*.8);',
         emis: 'totalEmissiveRadiance+=vec3(1.,.55,.12)*uHappy*.3+vec3(1.,.3,.03)*uHit*(.22+.16*sin(uTime*9.));' });
       const M = mat(true), M0 = mat(false), add = (g, p, mt = M0) => { const x = new THREE.Mesh(g, mt); x.castShadow = x.receiveShadow = true; p.add(x); return x; };
       this.bod = new THREE.Group(); this.root.add(this.bod); add(m.B, this.bod, M); this.neck = new THREE.Group(); this.neck.position.set(0, ...o.neck.at); this.bod.add(this.neck); add(m.N, this.neck);

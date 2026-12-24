@@ -2,12 +2,13 @@
 // how much of the view ray is air and how much is water, so the shoreline needs no special case.
 // The sea surface is y = 0.
 import * as THREE from 'three';
+import { TEXLIB } from './textures.js';
 
 export const SURF = 0;
 export const SUN = new THREE.Vector3(0.62, 0.78, 0.42).normalize();
 const c = (r, g, b) => ({ value: new THREE.Color().setRGB(r, g, b) });
 export const U = {
-  uTime: { value: 0 }, uCaus: { value: null }, uSun: { value: SUN }, uDen: { value: 1 }, uH: { value: null },
+  uTime: { value: 0 }, uCaus: { value: null }, uSun: { value: SUN }, uDen: { value: 1 }, uH: { value: null }, uTA: { value: null }, uTN: { value: null }, uAO: { value: null },
   uDeep: c(0.002, 0.024, 0.075), uMid: c(0.004, 0.098, 0.2), uLight: c(0.075, 0.42, 0.54), uTint: c(1, 1, 1),
 };
 export const MOODS = {
@@ -68,7 +69,7 @@ export function uw(mat, o = {}) {
       .replace('#include <common>', `#include <common>\nuniform float uTime;varying vec3 vObj;${o.vpars || ''}`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>\nvObj=position;${o.vert || ''}`);
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', `#include <common>\nvarying vec3 vObj;${WATER}${NOISE}${o.fpars || ''}`)
+      .replace('#include <common>', `#include <common>\nvarying vec3 vObj;${WATER}${NOISE}${TEXLIB}${o.fpars || ''}`)
       .replace('#include <color_fragment>', `#include <color_fragment>
         vec3 wPos=cameraPosition-(vec4(vViewPosition,0.)*viewMatrix).xyz;${o.color || ''}
         diffuseColor.rgb*=1.-.35*smoothstep(.45,.0,wPos.y)*smoothstep(-.6,.0,wPos.y);`)
@@ -114,7 +115,7 @@ export function makeSurface(scene) {
       vec3 c=skyCol(d);float s=max(dot(d,uSun),0.);
       if(d.y>.01){vec2 p=d.xz/(d.y+.12);float n=fbm(p*1.1+uTime*.008),m=fbm(p*2.7+n*1.5-uTime*.012);float k=smoothstep(.42,.72,n*.75+m*.4)*smoothstep(.01,.16,d.y);
         float lit=fbm(p*1.1+uTime*.008+uSun.xz*.22);vec3 cl=mix(vec3(1.05,.93,.82),vec3(.55,.52,.6),smoothstep(-.05,.16,n-lit+.06))*uTint;c=mix(c,cl+vec3(1.,.7,.4)*pow(s,14.)*.5,k*.85);}
-      c+=vec3(1.,.86,.6)*(smoothstep(.9994,.9998,s)*24.+pow(s,500.)*3.);gl_FragColor=vec4(c,1.);}` }));
+      c+=vec3(1.,.86,.6)*(smoothstep(.9994,.9998,s)*24.+pow(s,500.)*3.);c=mix(c,mix(uMid,uLight,.42)*1.25,smoothstep(-.004,-.02,d.y));gl_FragColor=vec4(c,1.);}` })); // below the horizon, the far sea is never seen through as sky
   sky.renderOrder = -10; sky.frustumCulled = false;
   const plane = () => new THREE.PlaneGeometry(1300, 1300).rotateX(-Math.PI / 2);
   // From below: a Snell window, with total reflection outside it.
@@ -126,9 +127,10 @@ export function makeSurface(scene) {
       gl_FragColor=vec4(waterFog(col,vW-vec3(0.,.001,0.)),1.);}` }));
   // From above: sky reflection by Fresnel over the real sea bed, and foam where the bed is shallow.
   const above = new THREE.Mesh(plane(), new THREE.ShaderMaterial({ uniforms: U, transparent: true, depthWrite: true, premultipliedAlpha: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, vertexShader: VW,
-    fragmentShader: `${WATER}${NOISE}uniform sampler2D uH;varying vec3 vW;${WAVE}
+    fragmentShader: `${WATER}${NOISE}uniform sampler2D uH;uniform sampler2DArray uTN;varying vec3 vW;${WAVE}
     void main(){vec2 p=vW.xz;vec3 v=vW-cameraPosition;float D=length(v);v/=D;float e=.12+D*.004,h=wave(p),k=.42/(1.+D*.012);
       vec3 n=normalize(vec3(-(wave(p+vec2(e,0))-h)/e*k,1.,-(wave(p+vec2(0,e))-h)/e*k));
+      vec2 rp=texture(uTN,vec3(p*.11+uTime*vec2(.012,.02),6.)).xy+texture(uTN,vec3(p.yx*.23-uTime*vec2(.022,.013),6.)).xy-1.;n=normalize(n+vec3(rp.x,0.,rp.y)*.42/(1.+D*.02));
       vec2 u=p/460.+.5;float inb=step(0.,u.x)*step(u.x,1.)*step(0.,u.y)*step(u.y,1.);float dep=mix(40.,max(-texture2D(uH,u).r,0.),inb);
       float f=.02+.98*pow(1.-max(dot(n,-v),0.),5.);vec3 r=reflect(v,n);r.y=abs(r.y);
       vec3 col=skyCol(r)*f;float s=max(dot(r,uSun),0.);col+=vec3(1.,.82,.55)*(pow(s,420.)*22.+pow(s,60.)*.35);
