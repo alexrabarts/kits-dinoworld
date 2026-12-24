@@ -102,9 +102,11 @@ const FP = 'uniform float uHappy,uHit,uS;';
 const cache = {};
 function models(key) {
   if (cache[key]) return cache[key]; const o = SPECIES[key], pt = painter(o.c), B = [], N = [], J = [];
-  B.push(tube(o.body, { rows: 90, seg: 34, paint: pt }));
+  // The front of the body and the root of the neck each taper inside the other. At equal radius the two skins would flicker.
+  const [f, ...rest] = o.body, n0 = o.neck.keys[0], front = [[f[0], f[1], f[2] * .6, f[3] * .6], ...rest], root = [[n0[0] - n0[2] * .55, n0[1], n0[2] * .55, n0[3] * .55], ...o.neck.keys];
+  B.push(tube(front, { rows: 90, seg: 34, paint: pt }));
   const lip = o.neck.lip, mod = lip ? (p) => { if (p[2] > lip[0] && p[1] < lip[1]) { p[1] = lip[1]; return 1; } return 0; } : null;
-  N.push(tube(o.neck.keys, { rows: 76, seg: 30, paint: pt, mod })); if (o.eye) N.push(...both((s) => eye(s, o.eye)));
+  N.push(tube(root, { rows: 80, seg: 30, paint: pt, mod })); if (o.eye) N.push(...both((s) => eye(s, o.eye)));
   if (o.jaw) J.push(tube(o.jaw.keys, { rows: 26, seg: 22, paint: (p, s, t, m) => (m ? [.5, .1, .1] : pt(p, Math.min(s, -.3), t, 0)), mod: (p) => { if (p[1] > .05) { p[1] = .05 - (1 - Math.min(1, Math.abs(p[0]) / .3)) * .03; return 1; } return 0; } }));
   o.extra?.(N, pt, B, o, J);
   const legs = o.legs.map((g) => { const drop = g.A.map((_, i) => Math.cos(g.A.slice(0, i + 1).reduce((a, b) => a + b, 0))), sum = g.L.reduce((a, l, i) => a + l * drop[i], 0), f = g.arm ? g.len : (g.H - g.fh) / sum;
@@ -125,8 +127,9 @@ export class Beast {
     else {
       const m = models(key), sea = o.kind === 'sea', L = o.len; this.u.uK.value = sea ? 4.2 / L : 2.6 / L; this.u.uZ.value = sea ? L * .06 : -L * .06; this.u.uAmp.value = (sea ? 1.1 : .55) / L;
       const mat = (sway) => uw(new THREE.MeshPhysicalMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: sea ? .38 : .66, clearcoat: sea ? .4 : 0, clearcoatRoughness: .35 }), { uniforms: this.u, vpars: VP, vert: sway ? SWAY : '', fpars: FP,
-        color: 'float dd=length(vViewPosition);vec2 sq=vec2(vObj.z+vObj.x*.6,vObj.y+vObj.x*.5)*uS*3.;float sc=dd<30.?smoothstep(.02,.22,cells(sq)):1.;diffuseColor.rgb*=mix(1.,.62+.48*sc,smoothstep(30.,14.,dd));',
-        normal: 'if(dd<22.){float q=cells(sq+vec2(.12,0.)),r=cells(sq+vec2(0.,.12)),q0=cells(sq);normal=normalize(normal+vec3(q0-q,q0-r,0.)*1.1*smoothstep(22.,8.,dd));}',
+        // Scales soften, then fade to their average, before the gaps between them are thinner than a pixel.
+        color: 'vec2 sq=vec2(vObj.z+vObj.x*.6,vObj.y+vObj.x*.5)*uS*3.;float fw=length(fwidth(sq)),sf=1.-smoothstep(.1,.34,fw);float sc=sf>0.?smoothstep(.02-fw*.5,.22+fw,cells(sq)):.85;diffuseColor.rgb*=mix(1.02,.62+.48*sc,sf);',
+        normal: 'float sn=1.-smoothstep(.05,.2,fw);if(sn>0.){float q=cells(sq+vec2(.12,0.)),r=cells(sq+vec2(0.,.12)),q0=cells(sq);normal=normalize(normal+vec3(q0-q,q0-r,0.)*1.1*sn);}',
         emis: 'totalEmissiveRadiance+=vec3(1.,.55,.12)*uHappy*.3+vec3(1.,.3,.03)*uHit*(.22+.16*sin(uTime*9.));' });
       const M = mat(true), M0 = mat(false), add = (g, p, mt = M0) => { const x = new THREE.Mesh(g, mt); x.castShadow = x.receiveShadow = true; p.add(x); return x; };
       this.bod = new THREE.Group(); this.root.add(this.bod); add(m.B, this.bod, M); this.neck = new THREE.Group(); this.neck.position.set(0, ...o.neck.at); this.bod.add(this.neck); add(m.N, this.neck);
