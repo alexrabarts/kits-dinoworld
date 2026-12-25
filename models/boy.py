@@ -48,8 +48,8 @@ def head(P):
     e = tuple(S[i] - EYE[i] for i in range(3)); r = np.sqrt(e[0] ** 2 + e[1] ** 2 + e[2] ** 2); f = su(f, r - (RE + .0036), .024); cut = np.maximum(almond(e[0], e[1]), -(e[2] - .002)); f = ss(f, cut, .0032); f = np.maximum(f, -(r - RE + .0015))
     f = f + .0012 * np.exp(-((almond(e[0], e[1]) - .0065) / .0016) ** 2) * (e[1] > .004) * smooth(.012, .02, e[2])  # the fold above the lid
     # Ears: a bowl, a rim that curls round it, and a lobe.
-    E = turn(turn((S[0] - .1575, y + .012, z + .018), 'y', .42), 'x', -.12); ear = ell(E, (.004, .002, 0), (.0125, .041, .027)); ear = su(ear, ell(E, (.002, -.034, .006), (.01, .0125, .012)), .012)
-    a = np.arctan2(E[1] - .003, E[2]); R = np.sqrt((E[1] - .003) ** 2 / (.0375 ** 2) + E[2] ** 2 / (.0245 ** 2)); rim = np.sqrt(((R - 1) * .028) ** 2 + (E[0] - .0125) ** 2) - .0056; rim = np.where((a > -1.2) | (a < -2.3), rim, rim + .006); ear = su(ear, rim, .005)
+    E = turn(turn((S[0] - .157, y - .003, z - .01), 'y', -.38), 'x', -.12); ear = ell(E, (.004, .002, 0), (.0125, .041, .027)); ear = su(ear, ell(E, (.002, -.034, .006), (.01, .0125, .012)), .012)
+    a = np.arctan2(E[1] - .003, E[2]); R = np.sqrt((E[1] - .003) ** 2 / (.0375 ** 2) + E[2] ** 2 / (.0245 ** 2)); rim = np.sqrt(((R - 1) * .028) ** 2 + (E[0] - .0125) ** 2) - .0056; rim = rim + .008 * np.exp(-((a + 1.75) / .75) ** 4); ear = su(ear, rim, .005)
     ear = ss(ear, ell(E, (.0165, .0, .0015), (.0095, .025, .0145)), .007); ear = su(ear, rod(E, (.009, .018, -.002), (.0105, -.014, -.0085), .0045, .0055), .006); ear = su(ear, ball(E, (.0105, -.006, .0175), .006), .006); f = su(f, ear, .013)
     f = su(f, rod(P, (0, -.1, -.022), (0, -.2, -.02), .054, .05), .05)  # neck
     return f
@@ -246,5 +246,5 @@ if __name__ == '__main__':
     if LOOK:
         V = []; up = A(0, .562, .005)
         for x in H: y = Part(x.p * .93 + up, x.t, x.n, x.c); y.ao = x.ao; V.append(y)
-        for s in (-1, 1): c = (s * EYE[0], EYE[1], EYE[2]); e = from_shape(Shape(lambda P: ball(P, c, RE), (c[0] - .04, -.04, .085), (c[0] + .04, .04, .17), .002), lambda p: np.where((np.hypot(p[:, 0] - c[0], p[:, 1] - .001) < .02)[:, None], A(.12, .05, .02), A(.85, .83, .8))); e.p = e.p * .98 + up; V.append(e)
+        for s in (-1, 1): c = (s * EYE[0], EYE[1], EYE[2]); e = from_shape(Shape(lambda P: ball(P, c, RE), (c[0] - .04, -.04, .085), (c[0] + .04, .04, .17), .002), lambda p: np.where((np.hypot(p[:, 0] - c[0], p[:, 1] - .001) < .02)[:, None], A(.12, .05, .02), A(.85, .83, .8))); e.p = e.p * .93 + up; V.append(e)
         f = sys.argv[sys.argv.index('--look') + 1]; picture(f, V + B, [((.5, .3, 2.3), (0, .12, 0), 58), ((-.5, .3, -2.3), (0, .12, 0), 58), ((.3, .6, 1.3), (0, .58, 0), 95), ((1.3, .58, .1), (0, .58, 0), 95), ((.25, .25, .9), (0, .17, 0), 80), ((.5, -.2, .8), (.1, -.35, 0), 80)], (560, 720))
