@@ -103,6 +103,7 @@ Animals become ready to be friends one kind at a time, as the story needs them. 
 - `js/hero.js`, `js/world.js`, `js/alien.js`, `js/fish.js`: the hero, the island and sea, the alien story and the small fish.
 - `js/outfit.js`: the backpack, the boy's hair and the girl's ringlets.
 - `js/tribe.js`: the cave people, their camp and the raids.
+- `js/check.js`: the device check. Add `?check` to the address to see how a tablet draws the ground.
 - `js/hunt.js`: the ammonite hunt with Archelon in the sunken city.
 - `js/geyser.js`: the hot springs in the volcano land.
 - `js/finale.js`: fireworks, the parade, the cave and the extra laser targets.

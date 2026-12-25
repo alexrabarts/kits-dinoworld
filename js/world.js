@@ -103,7 +103,7 @@ export class World {
     const n = 512, half = new Uint16Array(n * n * 2); for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const u = (i + .5) / n * N, v = (j + .5) / n * N, a = Math.floor(u), b = Math.floor(v), f = u - a, g = v - b, q = b * W + a, k = (j * n + i) * 2; half[k] = THREE.DataUtils.toHalfFloat(Math.min(M.tunnelAt(x0 + u * c, z0 + v * c, 1.5) ? 0 : 1e3, lerp(lerp(H[q], H[q + 1], f), lerp(H[q + W], H[q + W + 1], f), g))); /* no grass in a dry cave, and the true depth in a sea cave, because the water reads it */ half[k + 1] = THREE.DataUtils.toHalfFloat(M.ash(x0 + u * c, z0 + v * c)); }
     const t = new THREE.DataTexture(half, n, n, THREE.RGFormat, THREE.HalfFloatType); t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; U.uH.value = t;
     const mat = uw(new THREE.MeshStandardMaterial({ roughness: .95 }), { vpars: 'varying float vSl;', vert: 'vSl=normal.y;',
-      fpars: `varying float vSl;float rip(vec2 p){float w=fbm(p*.09)*7.;return pow(.5+.5*sin(p.x*1.9+p.y*.7+w+vn(p*.5)*2.),1.6)*(.4+.6*fbm(p*.05+4.));}
+      fpars: `varying float vSl;float rip(vec2 p){float w=fbm(p*.09)*7.;return pow(max(.5+.5*sin(p.x*1.9+p.y*.7+w+vn(p*.5)*2.),0.),1.6)*(.4+.6*fbm(p*.05+4.));}
         uniform sampler2D uAO,uH;${MAPUV}`,
       color: `vec2 w=wPos.xz,wr=mat2(.8,.6,-.6,.8)*w;float n1=fbm(w*.07),n2=fbm(w*1.7),ao=texture2D(uAO,mapUv(w)).r,wet=smoothstep(.75,.1,wPos.y+n2*.2)*smoothstep(-1.1,-.1,wPos.y);vec3 wn=toW(vNormal);
         float ld=smoothstep(1.9,3.3,wPos.y+(n2-.45)*2.2),rk=smoothstep(.86,.7,vSl+(n2-.5)*.18);vec3 gc=vec3(0.),gn=vec3(0.);float gr=.9;

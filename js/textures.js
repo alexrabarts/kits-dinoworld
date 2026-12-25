@@ -1,7 +1,7 @@
 // Surface textures, drawn once on the GPU when the game starts. There are no image files.
 // uTA holds colour (as a square root) and height. uTN holds slope, shade in the gaps, and roughness. Each material is one layer, and every layer tiles.
 import * as THREE from 'three';
-import { FLAT, layers, shader, target } from './gfx.js';
+import { FLAT, GPU, layers, shader, target } from './gfx.js';
 import { U } from './water.js';
 
 export const TEX = { grass: 0, litter: 1, sand: 2, rock: 3, bark: 4, scales: 5, ripple: 6 };
@@ -25,7 +25,7 @@ vec4 litter(vec2 u){float a=pf(u,vec2(6),3.),b=pf(u,vec2(28),4.);float H=.18*a+.
   vec3 s=wo(u,vec2(22),5.,.9);if(s.z>.72){float r=.36-s.y;if(r>0.){H=max(H,.16+sqrt(r)*.35);c=mix(vec3(.2,.18,.16),vec3(.4,.35,.28),fract(s.z*37.))*(.7+.5*b);}}
   for(int l=0;l<4;l++){float fl=float(l),n=7.+fl*2.;vec2 p=u*n,i=floor(p),f=fract(p);
     for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){vec2 g=vec2(x,y),k=mod(i+g,vec2(n))+fl*23.+90.;if(h1(k+1.)<.35)continue;vec2 q=ro(h1(k+5.)*6.283)*(f-g-hh(k));float L=.42+.3*h1(k+6.),t=q.x/L+.5;if(t<0.||t>1.)continue;q.y+=(t-.5)*(t-.5)*.25;
-      float w=L*.27*pow(sin(t*3.1416),.8)*(1.-.35*t);float d=abs(q.y);if(d>w)continue;float z=.3+fl*.1+.09*sin(t*3.+fl)+.09*d/w;if(z<H)continue;H=z;float v=h1(k+2.);
+      float w=L*.27*pow(max(sin(t*3.1416),0.),.8)*(1.-.35*t);float d=abs(q.y);if(d>w)continue;float z=.3+fl*.1+.09*sin(t*3.+fl)+.09*d/w;if(z<H)continue;H=z;float v=h1(k+2.);
       vec3 lc=v<.4?vec3(.36,.19,.07):v<.65?vec3(.45,.3,.11):v<.85?vec3(.22,.12,.06):vec3(.2,.24,.06);float ve=smoothstep(.02,.0,abs(fract(t*7.-d/L*2.5)-.5)*.14);c=lc*(.72+.4*b+.2*d/w)*(1.+.35*smoothstep(.018,.0,d))*(1.-.18*ve);}}
   return vec4(c,H);}
 vec4 sand(vec2 u){float a=pf(u,vec2(5),6.),g=pv(u*300.,vec2(300),7.),g2=pv(u*140.,vec2(140),8.);float H=.35*a+.07*g+.07*g2;vec3 c=mix(vec3(.56,.42,.25),vec3(.76,.61,.4),a*.7+.25*g2)*(.86+.24*g);
@@ -51,15 +51,36 @@ void main(){float col=floor(vUv.x*4.);vec2 p=vec2(fract(vUv.x*4.),vUv.y);if(col>
   vec3 c=vec3(1.)*(.72+.36*v)*(.62+.42*smoothstep(0.,.3,x))*(1.+.4*mid)*(.93+.1*ve)*(.86+.3*smoothstep(0.,W,f+W*.5));c=mix(c,c*vec3(1.55,1.05,.6),smoothstep(.78,1.,s)*step(.45,v)*.8);
   if(x<.05){a=1.;c=vec3(1.25,1.05,.75)*(.75+.35*sin(x/.05*1.57+1.2));}gl_FragColor=vec4(clamp(c*.625,0.,1.),a);}`;
 
-export function makeTextures(r, small) {
-  const S = small ? 512 : 1024, n = REL.length, an = Math.min(small ? 4 : 8, r.capabilities?.getMaxAnisotropy?.() ?? 8), opt = { wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false, anisotropy: an };
+// The mean of each layer as it must be: colour, then slope and shade. An old graphics chip can drop a heavy step without an error, and the ground is then black.
+const MEAN = [[[76, 90, 39], [116, 93, 67], [203, 180, 143], [137, 130, 117], [155, 143, 132], [203, 203, 203], [180, 180, 180]], [[128, 128, 150], [128, 127, 122], [128, 128, 140], [128, 127, 236], [127, 128, 204], [128, 128, 230], [128, 127, 255]]];
+export const report = { tries: [] }; // what the check found, for ?check
+
+function paint(r, S, small, mips = true, plain = []) { // plain: layers that get one flat colour, because this device cannot draw them
+  const n = REL.length, an = Math.min(small ? 4 : 8, r.capabilities?.getMaxAnisotropy?.() ?? 8), opt = { wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, generateMipmaps: mips, minFilter: mips ? THREE.LinearMipmapLinearFilter : THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false, anisotropy: an };
   const A = layers(S, S, n, opt), N = layers(S, S, n, opt), L = target(1024, 1024, { ...opt, wrapS: THREE.ClampToEdgeWrapping, wrapT: THREE.ClampToEdgeWrapping });
   const sc = new THREE.Scene(), cam = new THREE.OrthographicCamera(), q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)); q.frustumCulled = false; sc.add(q);
-  const draw = (fs, rt, layer) => { const m = shader({ vertexShader: FLAT, side: THREE.DoubleSide, fragmentShader: `varying vec2 vUv;${LIB}${fs}`, depthTest: false }); q.material = m; r.setRenderTarget(rt, layer); r.render(sc, cam); m.dispose(); };
-  REL.forEach(([s, ro], i) => { const G = GEN.replaceAll('KIND', i);
-    draw(`${G}void main(){const float e=${(.25 / S).toFixed(7)};vec4 t=(gen(vUv+vec2(e,e*.5))+gen(vUv+vec2(-e*.5,e))+gen(vUv-vec2(e,e*.5))+gen(vUv+vec2(e*.5,-e)))*.25;gl_FragColor=vec4(sqrt(clamp(t.rgb,0.,1.)),clamp(t.a,0.,1.));}`, A, i);
-    draw(`${G}void main(){const float e=${(1 / S).toFixed(7)};float h=gen(vUv).a;vec2 d=vec2(h-gen(vUv+vec2(e,0.)).a,h-gen(vUv+vec2(0.,e)).a)*${(s / (1 / S)).toFixed(4)};d/=sqrt(1.+dot(d,d));gl_FragColor=vec4(d*.5+.5,smoothstep(-.05,.5,h),${ro.toFixed(2)}-h*.12);}`, N, i); });
-  draw(LEAF, L, 0); r.setRenderTarget(null); q.geometry.dispose(); U.uTA.value = A.texture; U.uTN.value = N.texture; return L.texture;
+  const P = GPU ? 1 : 4, c = S / P; if (!GPU) for (const t of [A, N]) { r.initRenderTarget(t); t.scissorTest = true; t.texture.generateMipmaps = false; }
+  const draw = (fs, rt, layer) => { const m = shader({ vertexShader: FLAT, side: THREE.DoubleSide, fragmentShader: `varying vec2 vUv;${LIB}${fs}`, depthTest: false }); q.material = m;
+    if (GPU || rt === L) { r.setRenderTarget(rt, layer); r.render(sc, cam); } else for (let k = 0; k < P * P; k++) { // in small pieces, each sent on its own, so that no single step is too long for a slow chip
+      if (k === P * P - 1 && layer === n - 1) rt.texture.generateMipmaps = mips; rt.scissor.set(k % P * c, Math.floor(k / P) * c, c, c); r.setRenderTarget(rt, layer); r.render(sc, cam); r.getContext().flush(); }
+    m.dispose(); };
+  REL.forEach(([s, ro], i) => { const G = GEN.replaceAll('KIND', i), flat = (k) => `void main(){gl_FragColor=vec4(${MEAN[k][i].map((v) => (v / 255).toFixed(4))},${k ? ro.toFixed(2) : '.4'});}`;
+    draw(plain.includes(i) ? flat(0) : `${G}void main(){const float e=${(.25 / S).toFixed(7)};vec4 t=(gen(vUv+vec2(e,e*.5))+gen(vUv+vec2(-e*.5,e))+gen(vUv-vec2(e,e*.5))+gen(vUv+vec2(e*.5,-e)))*.25;gl_FragColor=vec4(sqrt(clamp(t.rgb,0.,1.)),clamp(t.a,0.,1.));}`, A, i);
+    draw(plain.includes(i) ? flat(1) : `${G}void main(){const float e=${(1 / S).toFixed(7)};float h=gen(vUv).a;vec2 d=vec2(h-gen(vUv+vec2(e,0.)).a,h-gen(vUv+vec2(0.,e)).a)*${(s / (1 / S)).toFixed(4)};d/=sqrt(1.+dot(d,d));gl_FragColor=vec4(d*.5+.5,smoothstep(-.05,.5,h),${ro.toFixed(2)}-h*.12);}`, N, i); });
+  draw(LEAF, L, 0); r.setRenderTarget(null); q.geometry.dispose(); return { A, N, L, drop() { A.dispose(); N.dispose(); L.dispose(); } };
+}
+// Read the mean of each layer back from the graphics chip: near, from the full picture, and far, from its smallest copy.
+function measure(r, { A, N }) {
+  const n = REL.length, m = shader({ uniforms: { a: { value: A.texture }, b: { value: N.texture } }, vertexShader: FLAT, depthTest: false, fragmentShader: `precision highp sampler2DArray;uniform sampler2DArray a,b;void main(){vec2 g=floor(gl_FragCoord.xy);vec3 c=vec3(0.);
+    if(g.y<2.){for(int i=0;i<256;i++){vec3 u=vec3(fract(float(i)*vec2(.7548777,.5698403)),g.x);c+=g.y<1.?textureLod(a,u,0.).rgb:textureLod(b,u,0.).rgb;}c/=256.;}else c=g.y<3.?textureLod(a,vec3(.5,.5,g.x),12.).rgb:textureLod(b,vec3(.5,.5,g.x),12.).rgb;gl_FragColor=vec4(c,1.);}` });
+  const q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), m), sc = new THREE.Scene(), rt = target(n, 4, { depthBuffer: false }), o = new Uint8Array(n * 16); q.frustumCulled = false; sc.add(q); r.setRenderTarget(rt); r.render(sc, new THREE.OrthographicCamera()); r.readRenderTargetPixels(rt, 0, 0, n, 4, o); r.setRenderTarget(null); m.dispose(); q.geometry.dispose(); rt.dispose();
+  const row = (y) => Array.from({ length: n }, (_, k) => [...o.slice((y * n + k) * 4, (y * n + k) * 4 + 3)]), wrong = (y) => row(y).flatMap((v, k) => (v.some((x, e) => Math.abs(x - MEAN[y % 2][k][e]) > 20) ? [k] : [])); return { near: [...new Set([...wrong(0), ...wrong(1)])], far: [...new Set([...wrong(2), ...wrong(3)])], mean: [0, 1, 2, 3].map(row) };
+}
+export function makeTextures(r, small) {
+  let S = small ? 512 : 1024, t = paint(r, S, small); if (!GPU) { let mips = true, plain = []; for (let k = 0; k < 4; k++) { const d = measure(r, t); report.tries.push({ size: S, mips, plain, ...d }); if (!d.near.length && (!mips || !d.far.length)) break;
+    if (!d.near.length || (mips && d.near.length === REL.length)) mips = false; else if (S > 256) S = 256; else plain = [...new Set([...plain, ...d.near])]; // only the far copies are wrong: do without them. The picture is wrong: draw it smaller, and then in one colour
+    console.warn('drawing the surfaces again:', JSON.stringify(report.tries.at(-1))); t.drop(); t = paint(r, S, small, mips, plain); } }
+  U.uTA.value = t.A.texture; U.uTN.value = t.N.texture; return t.L.texture;
 }
 export const TEXLIB = /* glsl */`
 uniform sampler2DArray uTA,uTN;
