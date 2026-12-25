@@ -7,6 +7,7 @@ export function attach(g) {
     if (L) { i.off = !!m && m.key !== L.key; i.act = n % 20 === 0 && !!T?.go && (T.label === L.act || (!m && T.b?.key === L.key)); if (T?.go && T.label === L.act) return { ...i, x: 0, y: 0 }; } else {
     if (g.goal === 6 && !m) { i.act = n % 20 === 0; } if (m && g.goal === 3 && n % 20 === 0) i.act = false; if (m && (g.goal > 6 || g.goal === 4 || (g.goal === 5 && t?.y < 0))) i.off = true;
     const J = g.goal >= 7 && g.goal <= 13; if (J && m) i.off = true; if (J && !m) { i.act = n % 20 === 0 && /star gate/.test(g.target?.label || '') && !!g.target.go; if (g.target?.go && /star gate/.test(g.target.label)) return { ...i, x: 0, y: 0 }; } }
+    if (g.goal > 13 && /star gate/.test(T?.label || '')) { const q = g.journey, w = t && [q.g1, q.g2].some((k) => k.p.distanceTo(t) < .1); i.act = !!w && !!T.go && n % 20 === 0; if (w && T.go) return { ...i, x: 0, y: 0 }; } // go through the gate only when the way home needs it
     if (!t) return { ...i, x: .3, y: walk ? .6 : 0 };
     const dx = t.x - g.pos.x, dz = t.z - g.pos.z, dy = t.y - g.pos.y; let e = Math.atan2(dx, dz) - g.yaw; e = Math.atan2(Math.sin(e), Math.cos(e));
     const dodge = h && !h.dizzy; if (dodge) e += h.state === 'lunge' ? 1.5 : .9;

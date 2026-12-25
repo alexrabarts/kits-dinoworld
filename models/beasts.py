@@ -144,8 +144,10 @@ class Animal:
         pad = .06 * (hi - lo).max() * .4; lo, hi = lo - pad, hi + pad; h = max(min(small) * .42, (np.prod(hi - lo) / 5e6) ** (1 / 3)); er = o['eye'][3]; cut = lerp(self.ns[1], self.ns[2], .75)
         along = lambda p: self.nk.at(p[:, 1], p[:, 2])[0]; isneck = lambda p: self.nk.field(tuple(p.T)) < self.core(tuple(p.T)); out = []
         # The head gets a finer grid than the body. Both come from the same field, so the seam does not show.
-        k = self.nk.k[self.nk.s > cut - .04 * self.nk.len]; hlo = A(-k[:, 2].max() * 1.15 - er, (k[:, 1] - k[:, 3]).min() - er * 2, k[:, 0].min() - k[:, 3].max() * .5); hhi = A(k[:, 2].max() * 1.15 + er, (k[:, 1] + k[:, 3]).max() + er * 2, k[:, 0].max() + er * 2); hh = max(er * .3, (np.prod(hhi - hlo) / 6e6) ** (1 / 3))
-        for part in (Shape(self.field, lo, hi, h, faces, lambda p: ~(isneck(p) & (along(p) > cut + h * 2.2))), Shape(self.field, hlo, hhi, hh, face, lambda p: isneck(p) & (along(p) > cut) & (p[:, 2] > hlo[2] + hh * 2))): out.append(self.dress(part, hh))
+        k = self.nk.k[self.nk.s > cut - .04 * self.nk.len]; hlo = A(-k[:, 2].max() * 1.15 - er, (k[:, 1] - k[:, 3]).min() - er * 2, k[:, 0].min() - k[:, 3].max() * 1.25); hhi = A(k[:, 2].max() * 1.15 + er, (k[:, 1] + k[:, 3]).max() + er * 2, k[:, 0].max() + er * 2); hh = max(er * .3, (np.prod(hhi - hlo) / 6e6) ** (1 / 3))
+        def head(p): # the box must hold the whole head, or the back of a skull on a steep neck is open
+            want = isneck(p) & (along(p) > cut); lost = want & (p[:, 2] < hlo[2] + hh * 2); assert not lost.any(), f'{self.key}: the box cuts {lost.sum()} points off the head'; return want
+        for part in (Shape(self.field, lo, hi, h, faces, lambda p: ~(isneck(p) & (along(p) > cut + h * 2.2))), Shape(self.field, hlo, hhi, hh, face, head)): out.append(self.dress(part, hh))
         for y in self.claws(): y.w = np.zeros((len(y.p), len(self.bones)), np.float32); y.w[:, y.bone] = 1; out.append(y)
         j = join(out); j.bones = [dict(n=n, p=pa, at=[round(float(v), 5) for v in at], a=round(float(a), 5)) for n, pa, at, a in self.bones]; print(f'{self.key}: voxel {h:.3f} and {hh:.3f}, {len(j.t)} triangles, bones {len(self.bones)}'); return j
 

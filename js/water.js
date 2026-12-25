@@ -123,7 +123,7 @@ export function makeSurface(scene) {
       vec3 c=skyCol(d);float s=max(dot(d,uSun),0.);
       if(d.y>.01){vec2 p=d.xz/(d.y+.12);float n=fbm(p*1.1+uTime*.008),m=fbm(p*2.7+n*1.5-uTime*.012);float k=smoothstep(.42,.72,n*.75+m*.4)*smoothstep(.01,.16,d.y);
         float lit=fbm(p*1.1+uTime*.008+uSun.xz*.22);vec3 cl=mix(vec3(1.05,.93,.82),vec3(.55,.52,.6),smoothstep(-.05,.16,n-lit+.06))*uTint;c=mix(c,cl+vec3(1.,.7,.4)*pow(s,14.)*.5,k*.85);}
-      c+=vec3(1.,.86,.6)*(smoothstep(.9994,.9998,s)*24.+pow(s,500.)*3.);c=mix(c,mix(uMid,uLight,.42)*1.25,smoothstep(-.004,-.02,d.y));gl_FragColor=vec4(c,1.);}` })); // below the horizon, the far sea is never seen through as sky
+      c+=vec3(1.,.86,.6)*(smoothstep(.9994,.9998,s)*24.+pow(s,500.)*3.);c=mix(c,mix(mix(uMid,uLight,.42)*1.25,skyCol(normalize(vec3(d.x,.02,d.z)))*.92,.86),smoothstep(-.004,-.02,d.y));gl_FragColor=vec4(c,1.);}` })); // below the horizon this is the colour of the sea at the edge of its mesh, so that no band shows from a high place
   sky.renderOrder = -10; sky.frustumCulled = false;
   const plane = () => new THREE.PlaneGeometry(1300, 1300).rotateX(-Math.PI / 2);
   // From below: a Snell window, with total reflection outside it.

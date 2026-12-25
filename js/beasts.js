@@ -184,7 +184,9 @@ export class Beast {
   size(k) { this.k = k; this.root.scale.setScalar(k); this.rad = this.o.rad * k; }
   trail(dt, g) { // The secret friend follows the hero anywhere: on foot, in the water and in the air.
     const w = g.world, away = g.pos.distanceTo(this.pos), high = g.pos.y > Math.max(w.height(g.pos.x, g.pos.z), 0) + 3 || g.pos.y < -1; this.t += dt; if (away > 75) { this.pos.set(g.pos.x - Math.sin(g.yaw) * 14, g.pos.y + 1, g.pos.z - Math.cos(g.yaw) * 14); }
-    const gap = 5.5 + (g.mount ? g.mount.rad * 2.5 : 0); a2.copy(g.pos); if (g.mount) { a2.x -= Math.cos(g.yaw) * (4 + g.mount.rad * 2); a2.z += Math.sin(g.yaw) * (4 + g.mount.rad * 2); } this.steer(a2, this.happy > 0 || away < gap ? 0 : Math.min(30, 3 + (away - gap) * 1.7), 3.2, dt); if (away < gap) this.pitch *= Math.exp(-dt * 5);
+    const foot = !g.mount, sx = -Math.cos(g.cyaw), sz = Math.sin(g.cyaw), rx = this.pos.x - g.pos.x, rz = this.pos.z - g.pos.z, l = rx * sx + rz * sz, back = -(rx * Math.sin(g.cyaw) + rz * Math.cos(g.cyaw)), clear = .9 + 3.1 * this.k, side = l < 0 ? -1 : 1;
+    if (foot && back > -2 && back < 12 && Math.abs(l) < clear) { const q = side * Math.min(clear - Math.abs(l), 5 * dt); this.pos.x += sx * q; this.pos.z += sz * q; } // never between the camera and the hero
+    const gap = foot ? 2.2 : 5.5 + g.mount.rad * 2.5; a2.copy(g.pos); if (foot) { a2.x += sx * side * (clear + .5); a2.z += sz * side * (clear + .5); } const off = foot ? Math.hypot(a2.x - this.pos.x, a2.z - this.pos.z) : away; if (g.mount) { a2.x -= Math.cos(g.yaw) * (4 + g.mount.rad * 2); a2.z += Math.sin(g.yaw) * (4 + g.mount.rad * 2); } this.steer(a2, this.happy > 0 || off < gap ? 0 : Math.min(30, 3 + (off - gap) * 1.7), 3.2, dt); if (off < gap) this.pitch *= Math.exp(-dt * 5);
     if (!high) { this.pitch *= Math.exp(-dt * 6); this.pos.y += (Math.max(w.height(this.pos.x, this.pos.z), -.5) - this.pos.y) * damp(4, dt); } this.move(dt, g); this.pose(dt, g, this.happy > 0 ? .5 : 0, away < 9 ? 1 : 0);
   }
   update(dt, g) { // AI for an animal that nobody is riding

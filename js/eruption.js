@@ -17,7 +17,7 @@ export class Eruption {
   }
   start() { if (this.on) return; this.on = true; this.t = 0; this.sec = WAIT; this.next = 0; this.last = this.g.pos.clone(); this.show(WAIT); }
   stop() { this.on = false; this.show(); }
-  show(s) { this.el.hidden = s === undefined; if (s !== undefined) { this.el.textContent = s; this.el.classList.toggle('hot', s <= 5); this.el.classList.remove('go'); void this.el.offsetWidth; this.el.classList.add('go'); } }
+  show(s) { this.el.hidden = s === undefined; if (s !== undefined) { this.el.textContent = s; this.el.classList.toggle('hot', s <= 5); this.el.classList.remove('beat'); void this.el.offsetWidth; this.el.classList.add('beat'); } }
   get wet() { const p = this.g.pos; return this.g.swim || (p.y < 7 && height(p.x, p.z) < -1); }
   throwAt(x, z) {
     const b = this.bombs.find((q) => q.t < 0); if (!b) return; const a = Math.random() * TAU; b.a.set(VOLCANO.x + Math.cos(a) * 5, LAVA + 2, VOLCANO.z + Math.sin(a) * 5); b.b.set(x, Math.max(height(x, z), 0), z); b.t = 0; b.s = .55 + Math.random() * .6; b.m.scale.setScalar(b.s); b.m.visible = true; b.h = 34 + Math.random() * 16;
