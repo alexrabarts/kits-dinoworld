@@ -50,7 +50,7 @@ Eggs hatch too. At 3, 9, 16, 24 and 32 eggs a baby comes out and follows you: Tr
 2. Find the alien device in the old temple and call the mother ship.
 3. Follow its light beams to five pieces of alien technology, in the jungle and under the sea. They give every friend lasers.
 4. Zap space rocks.
-5. Go on the journey. Walk through the glowing cave to the volcano land. Find the fire temple and climb the path to the crater. Dive into the lagoon and swim through the sea cave to the sunken city. Its pyramid, stone heads and crashed star ship hide three star stones. With all five stones, the star gate opens and leads home.
+5. Go on the journey. Walk through the glowing cave to the volcano land. Find the fire temple and climb the path to the crater. Dive into the lagoon and swim through the sea cave to the sunken city. It is dark there. Archelon knows the way, but it is hungry: ride it, follow the smell to five red ammonites, then catch the golden one. Its star light makes the star stones shine. The city's pyramid, stone heads and crashed star ship hide three star stones. With all five stones, the star gate opens and leads home.
 6. Dodge T. rex, feed it when it is dizzy, then do the same for the megalodon.
 7. Fill the dino book with all 16 kinds. The finale starts: a parade on the beach, a flight in the mother ship, a rock storm, and a crystal cave with a giant egg. The secret dinosaur that hatches grows up, and can run, swim and fly.
 8. Beat the robot Pterodactyl in the air. Fly on Kitosaurus or Quetzalcoatlus and zap its engines, then the light on its tail, then its head. When it gets behind you, go fast or turn away. When it is beaten, it turns good and flies with you.
@@ -66,7 +66,7 @@ Other baddies: egg thieves (zap or catch them), a giant crab that sleeps under t
 
 Things to zap, once the lasers are on and the player is riding: space rocks, crystals, robots, a golden comet (three hits) and cavemen. Cavemen with red paint throw spears at friendly dinosaurs. Cave people with flowers are friends: zap one and you get told off, and the lasers stop for three seconds.
 
-Hunters charge, miss and get dizzy. Feed them then. Before the story makes a hunter ready to be a friend, it rests longer between attacks. Level 3 unlocks most hunters, level 4 T. rex and level 5 the megalodon. The game saves in the browser. A saved game from before the journey still loads: it goes on the journey next, then skips the steps that are done.
+Hunters charge, miss and get dizzy. Feed them then. Before the story makes a hunter ready to be a friend, it rests longer between attacks. Level 3 unlocks most hunters, level 4 T. rex and level 5 the megalodon. The game saves in the browser. A saved game from before the journey still loads: it goes on the journey next, then skips the steps that are done. A finished game gets the ammonite hunt before the last eggs, in the home sea or the sunken city.
 
 The animals lived at different times. Most are from the Late Cretaceous. Megalodon lived long after the dinosaurs, and its fact card says so.
 
@@ -103,6 +103,7 @@ Animals become ready to be friends one kind at a time, as the story needs them. 
 - `js/hero.js`, `js/world.js`, `js/alien.js`, `js/fish.js`: the hero, the island and sea, the alien story and the small fish.
 - `js/outfit.js`: the backpack, the boy's hair and the girl's ringlets.
 - `js/tribe.js`: the cave people, their camp and the raids.
+- `js/hunt.js`: the ammonite hunt with Archelon in the sunken city.
 - `js/geyser.js`: the hot springs in the volcano land.
 - `js/finale.js`: fireworks, the parade, the cave and the extra laser targets.
 - `js/dogfight.js`: the robot Pterodactyl and the fight in the air.

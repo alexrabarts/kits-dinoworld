@@ -205,7 +205,7 @@ export class Beast {
     const o = this.o, w = g.world, land = o.kind === 'land'; this.t += dt; this.sleep -= dt; const h = this.dist(g.pos), calm = this.friend || !o.hunt; let open = 0, look = 0, dizzy = 0;
     const same = land ? !g.swim && !(g.mount && g.mount.o.kind !== 'land') : g.swim || g.mount?.o.kind === 'sea';
     if (this.state === 'dead') return; const shy = !calm && g.ready && !g.ready(this.key), small = shy && !o.boss && g.mount && g.mount.rad > this.rad * 1.6; // before it can be a friend, a hunter rests longer and leaves a much bigger dinosaur alone
-    if (!calm && this.state === 'roam' && this.sleep < 0 && (!g.hunter || g.hunter === this) && g.mode === 'play' && same && !small && h < o.hunt && g.safe < 0 && (!o.boss || g.pos.distanceTo(this.homeP) < o.hunt * 1.5)) { this.set('stalk'); g.onHunt(this); }
+    if (!calm && this.state === 'roam' && this.sleep < 0 && !g.hunt?.calm && (!g.hunter || g.hunter === this) && g.mode === 'play' && same && !small && h < o.hunt && g.safe < 0 && (!o.boss || g.pos.distanceTo(this.homeP) < o.hunt * 1.5)) { this.set('stalk'); g.onHunt(this); }
     if (calm && !['roam', 'follow'].includes(this.state)) this.set('roam');
     switch (this.state) {
       case 'roam': {
@@ -240,7 +240,7 @@ export class Beast {
     open = this.lure(dt, g, open); this.leap = Math.max(0, this.leap - dt / .56); if (!this.leap) this.hop = 0; this.jolt *= Math.exp(-dt * 3.2);
     if (this.cry > 0) { this.cry -= dt / 1.2; open = Math.max(open, smooth(1, .85, this.cry) * smooth(0, .3, this.cry)); }
     if (this.o.all) this.low = this.pos.y > -.6 && this.pos.y < g.world.height(this.pos.x, this.pos.z) + .35;
-    const o = this.o, u = this.u, sp = this.speed, land = o.kind === 'land' || !!this.low; this.open += (open - this.open) * damp(10, dt); this.look += (look - this.look) * damp(3, dt); this.u.uHappy.value += ((this.happy > 0 ? 1 : 0) - this.u.uHappy.value) * damp(5, dt); u.uHit.value += ((this.dizzy ? 1 : 0) - u.uHit.value) * damp(6, dt);
+    const o = this.o, u = this.u, sp = this.speed, land = o.kind === 'land' || !!this.low; this.open += (open - this.open) * damp(10, dt); this.look += (look - this.look) * damp(3, dt); this.u.uHappy.value += ((this.happy > 0 ? 1 : this.glow || 0) - this.u.uHappy.value) * damp(5, dt); u.uHit.value += ((this.dizzy ? 1 : 0) - u.uHit.value) * damp(6, dt);
     if (this.sh) { this.sh.gape = Math.max(this.open, this.happy > 0 ? .5 : .05); this.sh.update(dt, sp * .5, -this.roll * 2); this.sh.u.uHit.value = this.dizzy ? .1 + .06 * Math.sin(this.ph * 9) : 0; if (this.gold) this.sh.u.uGold.value = Math.min(1, this.sh.u.uGold.value + dt * .6); this.ph += dt; }
     else {
       this.moveBody(dt, g, open, land); this.sync(dt); if (land && this.gait && !(this.leap > 0)) this.stand(dt, g); else if (this.gait) { this.gait.reset(); this.hang(dt); }
