@@ -9,8 +9,13 @@ stamp:
 # Check the syntax of every module, and the file versions
 test:
     for f in js/*.js; do node --check --input-type=module < "$f" || exit 1; done
+    node voice/lines.mjs --check
     python3 stamp.py --check
 
-# Build a model with Blender: `just model boy`, `just model beasts` or `just model folk`. Then run `just stamp`
+# Build a model with Blender: `just model boy`, `just model girl`, `just model beasts` or `just model folk`. Then run `just stamp`
 model name:
     /Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup -P models/{{name}}.py
+
+# Record the voice again after a change to spoken text. Then run `just stamp`
+voice:
+    uv run voice/voice.py

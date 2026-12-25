@@ -48,3 +48,35 @@ export function hair() {
   for (let i = 0; i < 16; i++) { const a = lerp(-.75, .7, R()); lock(a, Math.acos(clamp((line(a) + .012) / .2075, -1, 1)), .045 + R() * .035, .0042 + R() * .003, .16, .3, (R() - .5) * 1.3 - .3, .5 + R() * .3, .6, 8, 4); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setAttribute('hs', new THREE.Float32BufferAttribute(hs, 2)); g.setIndex(idx); g.computeVertexNormals(); return g;
 }
+
+// The second player's hair: mid-brown, combed from a parting, with golden highlights. It falls in ringlets to the shoulders. Same space as hair().
+export function ringlets() {
+  const R = rng(31), pos = [], col = [], hs = [], idx = [], wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+  // k: from dark to light brown. gold: how much of the highlight shows.
+  const tone = (k, gold) => [[.036, .2, .66], [.0145, .088, .355], [.006, .034, .1]].map(([a, b, c]) => lerp(lerp(a, b, k), c * (.45 + .6 * k), gold));
+  const line = (a) => { a = Math.abs(wrap(a)); return lerp(lerp(.13, .092, smooth(.2, .75, a)), lerp(-.03, -.11, smooth(1.4, 2.2, a)), smooth(.72, 1.12, a)); }; // the height of the edge of the hair
+  const N = 96, M = 18, r = .2075; for (let i = 0; i <= M; i++) for (let j = 0; j <= N; j++) { const a = j / N * TAU, th = i / M * Math.acos(clamp(line(a) / r, -1, 1)), e = r - .012 * smooth(.86, 1, i / M); pos.push(Math.sin(a) * Math.sin(th) * e, Math.cos(th) * e, Math.cos(a) * Math.sin(th) * e * .98); col.push(...tone(.12, 0)); hs.push(a, i / M); }
+  for (let i = 0; i < M; i++) for (let j = 0; j < N; j++) { const p = i * (N + 1) + j, q = p + N + 1; idx.push(p, q, p + 1, p + 1, q, q + 1); }
+  // A band of hair along a line of points. at(s) gives the middle, the direction of its flat side, and half of its width and thickness.
+  const t = V(), up = V(), side = V(), q = V(); function band(at, S, Q, k, gold, seed) {
+    const o = pos.length / 3, c = Array.from({ length: S + 1 }, (_, i) => at(i / S)); for (let i = 0; i <= S; i++) { const { p, n, w, h } = c[i]; t.copy(c[Math.min(S, i + 1)].p).sub(c[Math.max(0, i - 1)].p).normalize(); up.copy(n).addScaledVector(t, -n.dot(t)).normalize(); side.crossVectors(t, up); for (let j = 0; j < Q; j++) { const b = j / Q * TAU, x = Math.cos(b), y = Math.sin(b); q.copy(p).addScaledVector(side, x * w).addScaledVector(up, y * h); pos.push(q.x, q.y, q.z); col.push(...tone(clamp(k * (.72 + .34 * y) + .12 * (i / S)), clamp(gold * (.35 + .8 * i / S) * (.8 + .3 * y)))); hs.push(seed + x * .07, i / S); } }
+    for (let i = 0; i < S; i++) for (let j = 0; j < Q; j++) { const A = o + i * Q + j, B = o + i * Q + (j + 1) % Q; idx.push(A, B, A + Q, B, B + Q, A + Q); } }
+  // The way from the parting to a point on the edge of the hair. The parting runs from the forehead to the crown, a little to one side.
+  const part = (a) => { const f = clamp(.5 + .5 * Math.cos(a)), z = lerp(-.075, .135, f), x = .045; return V(x, Math.sqrt(r * r - x * x - z * z), z); };
+  const comb = (a, y, lift) => { const s = part(a), e = V(Math.sin(a) * Math.sqrt(Math.max(0, r * r - y * y)), y, Math.cos(a) * Math.sqrt(Math.max(0, r * r - y * y))), big = s.angleTo(e), k = 1 / Math.sin(big), out = V(); return (u) => { out.copy(s).multiplyScalar(Math.sin((1 - u) * big) * k).addScaledVector(e, Math.sin(u * big) * k); return out.clone().multiplyScalar((r + lift * Math.sin(Math.PI * clamp(u * .9 + .08)) ** .5) / out.length()); }; };
+  const lit = () => (R() < .24 ? .45 + R() * .45 : R() * .08);
+  // Combed hair
+  for (let i = 0; i < 230; i++) { const a = i * 2.39996, y = line(a) + .006 + R() * .012, go = comb(a, y, .004 + R() * .009), sway = (R() - .5) * .02, w = .009 + R() * .008, f = R() * 6, G = lit() * .8; band((s) => { const p = go(s), n = p.clone().normalize(); p.x += Math.sin(s * 5 + f) * sway * s; p.z += Math.cos(s * 5 + f) * sway * s; return { p, n, w: w * Math.min(1, .35 + s * 3) * (1 - s ** 6 * .6), h: .0042 }; }, 11, 6, .4 + R() * .45, G, R() * 40); }
+  // Ringlets: a flat band that winds round a line that hangs down.
+  const curl = (a, y0, out, L, rad, turns, wind, k, gold) => {
+    const top = V(Math.sin(a) * Math.sqrt(r * r - y0 * y0), y0, Math.cos(a) * Math.sqrt(r * r - y0 * y0)), n = V(Math.sin(a), 0, Math.cos(a)), side = V(Math.cos(a), 0, -Math.sin(a)), ph = R() * TAU, lean = (R() - .5) * .035, S = Math.round(turns * 12), pitch = L / turns;
+    band((s) => { const g = smooth(0, .3, s), b = ph + wind * (s < .3 ? s * s / .6 : s - .15) / .85 * turns * TAU, c = rad * g * lerp(1, .5, s ** 2.5), d = V().copy(n).multiplyScalar(Math.cos(b)).addScaledVector(side, Math.sin(b)), p = top.clone().addScaledVector(n, (out + .004) * smooth(0, .4, s) - .012 * s * s).addScaledVector(side, lean * s); p.y -= L * s; p.addScaledVector(d, c); return { p, n: d, w: lerp(.0125, pitch * .27, g) * Math.max(.1, 1 - s ** 5), h: .0068 * Math.max(.2, 1 - s ** 8) }; }, S, 6, k, gold, R() * 40); };
+  const ring = (n, from, y, out, L, rad, turns, k) => { for (let i = 0; i < n; i++) { const u = (i + .5) / n, a = lerp(from, TAU - from, u) + (R() - .5) * .07, back = smooth(1, 2.4, Math.abs(wrap(a))); curl(a, lerp(y[0], y[1], back) + (R() - .5) * .03, out * (.7 + R() * .6), lerp(L[0], L[1], back) * (.82 + R() * .34), rad * (.8 + R() * .45), turns + R() * .9, wrap(a) > 0 ? 1 : -1, k - .1 + R() * .42, lit()); } };
+  ring(24, .98, [.0, -.07], .0, [.31, .27], .02, 4.4, .2); ring(20, 1.0, [.06, .0], .022, [.34, .32], .022, 5, .4); ring(15, 1.06, [.11, .08], .044, [.32, .36], .0225, 5.2, .55); ring(6, 1.5, [.15, .14], .056, [.28, .32], .019, 4.8, .6);
+  // Two thin ones that frame the face, and loose hairs
+  for (const s of [-1, 1]) curl(s * .93, .1, .034, .29, .015, 4.8, s, .7, .6);
+  for (let i = 0; i < 26; i++) { const a = R() * TAU, y = lerp(line(a), .19, R()), go = comb(a, y, .014 + R() * .012); band((s) => { const p = go(s); return { p, n: p.clone().normalize(), w: .0016 * (1 - s ** 3 * .9), h: .0012 }; }, 10, 4, .8, R() * .8, R() * 40); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setAttribute('hs', new THREE.Float32BufferAttribute(hs, 2)); g.setIndex(idx); g.computeVertexNormals(); return g;
+}
+// A flower for her hair
+export function flower() { const c = [.9, .2, .13], l = []; for (let i = 0; i < 5; i++) { const a = i / 5 * TAU; l.push(tint(new THREE.SphereGeometry(.0165, 12, 8).scale(1, 1, .34).translate(Math.cos(a) * .019, Math.sin(a) * .019, 0), ...c)); } l.push(tint(new THREE.SphereGeometry(.0105, 12, 8).scale(1, 1, .6).translate(0, 0, .005), .95, .62, .1)); return merge(l); }

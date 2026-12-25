@@ -15,13 +15,17 @@ Play online at https://alexrabarts.github.io/kits-dinoworld/, or run `just run` 
 | Swim or fly up and down | Up and Down buttons, or the stick | Up and down keys | Left stick |
 | Feed, ride, use | Tap, or the action button | E | Y |
 | Get off | Get off button | Q | B |
+| Make the animal roar, toot or squawk | Yellow button | R | Left shoulder |
 | Zap | Zap button | F or click | X |
 | Dino book | Book button | B | |
+| Hear the goal again | Tap the goal | H or click the goal | |
 | Pause / mute / invert up and down | Buttons | P / M / I | |
 
 ## Play together
 
-Two devices can share one island. On the first, press **Play together**, then **Start a game**. On the second, press **Play together** and type the six-letter code, or open the link that **Send the link** makes. Eggs, friends and story steps are shared. The game saves on the first device only.
+Two devices can share one island. On the first, press **Play together**, then **Start a game**. On the second, press **Play together** and type the six-letter code, or open the link that **Send the link** makes. The first player is the boy. The second player is a girl, a little taller, with brown ringlets. Eggs, friends and story steps are shared. The game saves on the first device only.
+
+Both players can ride one animal. The first one steers. The second one presses **Ride behind your friend**, sits behind, and can look round, zap and make the animal roar. When the first one gets off, the second one steers. Flyers and swimmers never stand still, so press **Pause**, then **Go to my friend**, to get on one from anywhere. Nobody can sit behind on the mother ship or the robot T. rex.
 
 There are no names and no chat. The two devices connect directly to each other, so each can see the other's IP address. The public [PeerJS](https://peerjs.com) service introduces them, and nothing contacts it until someone starts or joins a game. Some school, office and mobile networks block direct connections; the same home Wi-Fi is the safest choice.
 
@@ -79,16 +83,17 @@ Animals become ready to be friends one kind at a time, as the story needs them. 
 - `js/journey.js`: the fire temple, the volcano shrine, the sunken city, the star stones and the star gate. `g.trip` holds one bit for each step.
 - `js/jobs.js`: what each animal can do and the places that it opens. `g.jobs` holds one bit for each place.
 - `js/hero.js`, `js/world.js`, `js/alien.js`, `js/fish.js`: the hero, the island and sea, the alien story and the small fish.
-- `js/outfit.js`: the hero's clothes and hair.
+- `js/outfit.js`: the backpack, the boy's hair and the girl's ringlets.
 - `js/tribe.js`: the cave people, their camp and the raids.
 - `js/geyser.js`: the hot springs in the volcano land.
 - `js/finale.js`: fireworks, the parade, the cave and the extra laser targets.
 - `js/baddies.js`: the robot T. rex, the egg thief, the crab and the robot sharks.
 - `js/main.js`: input, rules, camera, HUD and saving. `GOALS` and `LEVELS` set the order and pace.
 - `js/net.js`: two-player games. One player moves each animal at a time; progress only grows, so it merges in any order.
-- `js/audio.js`: synthesised sound and spoken goals.
+- `js/audio.js`: synthesised sound and music, and the recorded voice.
+- `js/words.js`: cuts a spoken line into sentences.
 
-There are no model, texture or sound files. Render scale drops by itself on slow devices.
+There are no texture files. Only the voice is recorded sound. Render scale drops by itself on slow devices.
 
 ## Test
 
@@ -98,6 +103,12 @@ Run `just stamp` after a change to a script or style file. It puts file versions
 
 `m.finish()` plays the finale and the boss. It needs a game with a full book.
 
+## Voice
+
+`models/voice.bin` holds one recording of each sentence that the game can say. The voice is made on your own computer by [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) (Apache 2.0); the game sends no text to any service. A line with no recording uses the browser's own voice.
+
+After a change to spoken text, run `just voice`, then `just stamp`. It needs macOS, Node and uv, and downloads the model (350 MB) the first time. `just test` fails when a sentence has no recording. `voice/voice.py` sets the voice, the speed and the sounds of the dinosaur names. To try another voice: `VOICE=bm_george just voice`.
+
 ## Models
 
-Scripts for Blender 5 build the boy (`models/boy.py`), the animals (`models/beasts.py`) and the cave people (`models/folk.py`). Run `just model boy`, `just model beasts` or `just model folk`, then `just stamp`. Each script writes a `.bin` file, which the game loads. `models/species.json` is a copy of the sizes in `SPECIES` (`js/beasts.js`); update it when they change.
+Scripts for Blender 5 build the boy (`models/boy.py`), the girl's face (`models/girl.py`; she shares his body), the animals (`models/beasts.py`) and the cave people (`models/folk.py`). Run `just model boy`, `just model girl`, `just model beasts` or `just model folk`, then `just stamp`. Each script writes a `.bin` file, which the game loads. `models/species.json` is a copy of the sizes in `SPECIES` (`js/beasts.js`); update it when they change.

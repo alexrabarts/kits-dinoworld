@@ -97,8 +97,8 @@ export const SPECIES = {
     c: { top: [.03, .12, .17], mid: [.1, .27, .32], belly: [.86, .86, .76], mark: [.02, .06, .09], pat: 'stripe', f: .8 }, body: [[3, 0, .7, .7], [1.5, 0, 1.05, 1], [-.5, 0, 1.1, 1], [-3, 0, .7, .72], [-5.5, 0, .32, .45], [-8, -.15, .12, .3], [-9.3, -.5, .03, .1]],
     neck: { at: [0, 2.6], keys: [[0, 0, .75, .72], [1, .05, .64, .62], [2, .05, .52, .42], [3, 0, .32, .26], [3.75, -.05, .1, .12]], lip: [.95, -.12] }, jaw: { at: [-.2, .95], keys: [[0, 0, .56, .3], [1.2, 0, .4, .22], [2.4, .04, .2, .14], [2.75, .07, .05, .05]] }, eye: [.56, .3, 1.5, .1], legs: [], flip: [[.95, -.4, 1.6, 1.9, .6], [.7, -.4, -2.4, 1.3, .5]],
     extra: (N, pt, B, o, J) => { const f = [.04, .14, .2]; B.push(foil([0, .05, -6.8], [0, -.2, -8.6], [0, 1, -8.6], [0, .85, -8.85], .05, [1, 0, 0], f), foil([0, -.2, -7.2], [0, -.55, -9.1], [0, -1.7, -10], [0, -1.6, -10.2], .05, [1, 0, 0], f)); N.push(...T(11, 1.35, 3.6, .5, .14, -.08, .24, .06, -1)); J.push(...T(10, .5, 2.6, .44, .1, .06, .22, .055, 1)); } },
-  cretoxyrhina: { name: 'Cretoxyrhina', kind: 'sea', shark: { top: [.13, .15, .17], mid: [.32, .33, .33] }, fact: 'This real shark swam with the sea reptiles. Its teeth sliced like knives.', len: 7, rad: .85, sp: 5, run: 24, feeds: 2, ride: [.88, .3], roar: .9, home: [-92, 84], n: 2, depth: -11, hunt: 22, lunge: 23, hero: 1.1 },
-  megalodon: { name: 'Megalodon', kind: 'sea', boss: 1, shark: { top: [.1, .13, .16], mid: [.24, .29, .32], belly: [.8, .82, .8] }, wide: 1.25, fact: 'The biggest shark ever! It really lived long after the dinosaurs. It time travelled here for you.', len: 16, rad: 2.1, sp: 5, run: 29, feeds: 4, ride: [2.35, 1.1], roar: .38, home: [MEG.x, MEG.z], n: 1, depth: -15, hunt: 38, lunge: 30, hero: 2.7 },
+  cretoxyrhina: { name: 'Cretoxyrhina', kind: 'sea', shark: { top: [.13, .15, .17], mid: [.32, .33, .33] }, fact: 'This real shark swam with the sea reptiles. Its teeth sliced like knives.', len: 7, rad: .85, sp: 5, run: 24, feeds: 2, ride: [.84, .95, .5, .5], roar: .9, home: [-92, 84], n: 2, depth: -11, hunt: 22, lunge: 23, hero: 1.1 },
+  megalodon: { name: 'Megalodon', kind: 'sea', boss: 1, shark: { top: [.1, .13, .16], mid: [.24, .29, .32], belly: [.8, .82, .8] }, wide: 1.25, fact: 'The biggest shark ever! It really lived long after the dinosaurs. It time travelled here for you.', len: 16, rad: 2.1, sp: 5, run: 29, feeds: 4, ride: [2.25, 2.2, .5, .5], roar: .38, home: [MEG.x, MEG.z], n: 1, depth: -15, hunt: 38, lunge: 30, hero: 2.7 },
 };
 export const BABY = 'kitosaurus', KEYS = Object.keys(SPECIES), GENTLE = KEYS.filter((k) => !SPECIES[k].hunt);
 
@@ -223,6 +223,7 @@ export class Beast {
     else { const y = Math.max(0, w.over(this.pos.x, this.pos.z, this.pos.y)); this.pos.y = Math.max(y + 1.6, Math.min(this.pos.y, 140, low ? w.roof(this.pos.x, this.pos.z) - this.rad : 140)); }
   }
   pose(dt, g, open = 0, look = 0) {
+    if (this.cry > 0) { this.cry -= dt / 1.2; open = Math.max(open, smooth(1, .85, this.cry) * smooth(0, .3, this.cry)); }
     if (this.o.all) this.low = this.pos.y > -.6 && this.pos.y < g.world.height(this.pos.x, this.pos.z) + .35;
     const o = this.o, u = this.u, sp = this.speed, land = o.kind === 'land' || !!this.low; this.open += (open - this.open) * damp(10, dt); this.look += (look - this.look) * damp(3, dt); this.u.uHappy.value += ((this.happy > 0 ? 1 : 0) - this.u.uHappy.value) * damp(5, dt); u.uHit.value += ((this.dizzy ? 1 : 0) - u.uHit.value) * damp(6, dt);
     if (this.sh) { this.sh.gape = Math.max(this.open, this.happy > 0 ? .5 : .05); this.sh.update(dt, sp * .5, -this.roll * 2); this.sh.u.uHit.value = this.dizzy ? .1 + .06 * Math.sin(this.ph * 9) : 0; if (this.gold) this.sh.u.uGold.value = Math.min(1, this.sh.u.uGold.value + dt * .6); this.ph += dt; }
@@ -264,7 +265,8 @@ export class Beast {
   }
   hang(dt) { const B = this.bod, f = damp(5, dt); B.rotation.x *= 1 - f; B.rotation.z *= 1 - f; B.position.multiplyScalar(1 - f); this.legs.forEach((l) => l.gs.forEach((b, i) => { const n = l.gs.length - 1; E.set(i === 0 ? l.A[0] + .55 : i < n ? l.A[i] * 1.3 : .5, 0, 0, 'XYZ'); b.quaternion.slerp(q0.setFromEuler(E), f); })); }
   sync() { const o = this.o; this.root.position.copy(this.pos); this.root.rotation.set(-this.pitch, this.yaw, o.kind === 'land' ? 0 : this.roll * 1.2, 'YXZ'); const f = o.shark ? o.len * .42 : (o.neck.at[1] + o.neck.keys[o.neck.keys.length - 1][0] * .8) * this.k, y = o.shark ? 0 : (o.neck.at[0] + o.neck.keys[o.neck.keys.length - 2][1]) * this.k; this.mouth.copy(this.pos).addScaledVector(this.dir, f); this.mouth.y += y; }
-  seat(out) { const [r, z] = this.o.ride, y = this.o.body ? skinAt(this.o.body, z, Math.PI / 2).y + .03 / this.k : r; return (this.root.updateMatrixWorld(), (this.bod || this.root).localToWorld(out.set(0, y, z))); }
+  // back: the place of a second rider. The first one then sits a little further forward.
+  seat(out, back = false) { const [r, z0, gap = .5, fwd = .14, up = 0] = this.o.ride, z = z0 + (back ? fwd - gap : this.two ? fwd : 0) / this.k, y = this.o.body ? skinAt(this.o.body, z, Math.PI / 2).y + .03 / this.k : r; return (this.root.updateMatrixWorld(), (this.bod || this.root).localToWorld(out.set(0, y + (back ? up / this.k : 0), z))); }
   remove() { this.scene.remove(this.root); if (this.stars) this.scene.remove(this.stars); }
 }
 const key3 = (k) => ({ alamosaurus: .1, triceratops: .22, ankylosaurus: .2, parasaurolophus: .75, pachycephalosaurus: .8 }[k] || .3);

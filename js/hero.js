@@ -2,11 +2,12 @@
 import * as THREE from 'three';
 import { merge, ball, tint, foil, lerp, smooth, clamp, damp, V } from './geo.js';
 import { uw } from './water.js';
-import { hair, backpack } from './outfit.js';
+import { hair, ringlets, flower, backpack } from './outfit.js';
 import { model } from './model.js';
 import { Gait, bend } from './gait.js';
 
-const BOY = await model('boy');
+const BOY = await model('boy'), SHARED = new Set(Object.values(BOY)); // meshes that more than one hero can use
+let GIRL = null; export const girl = () => (GIRL ||= model('girl').then((m) => { m.curls = ringlets(); m.flower = flower(); for (const q of Object.values(m)) SHARED.add(q); return m; }).catch((e) => { GIRL = null; throw e; })); // only loaded for a game with two players
 // Strands are drawn in the shader, and each size fades out before it is thinner than a pixel.
 const STRANDS = `{diffuseColor.rgb*=uHair;float px=length(fwidth(vObj))/max(length(vObj.xz),.02);for(int i=0;i<3;i++){float f=i==0?26.:i==1?62.:135.;float v=vn(vec2(vHs.x*f,vHs.y*2.5+float(i)*7.));diffuseColor.rgb*=1.+(smoothstep(.15,.85,v)-.5)*(i==0?.5:.85)*(1.-smoothstep(.25,.7,px*f));}}`;
 // The pose and the sizes that models/boy.py uses.
@@ -45,10 +46,10 @@ export class Hero {
     const body = this.skin = new THREE.SkinnedMesh(BOY.body, mat({}, { color: CLOTH, vpars: 'attribute float kind;varying float vK;', vert: 'vK=kind;', fpars: 'uniform float uHit,uGold;uniform vec3 uHide;varying float vK;' })); body.castShadow = body.receiveShadow = true; body.frustumCulled = false; B.add(body); R.updateMatrixWorld(true); body.bind(new THREE.Skeleton([hips, chest, ...this.arms.flat(), ...this.legs.flat()]), body.matrixWorld);
     const pk = add(backpack(), chest, mat({ roughness: .62 })); pk.position.copy(up);
     const hd = this.head = new THREE.Group(); hd.position.set(0, .562 + up.y, .005); hd.scale.setScalar(.93); chest.add(hd);
-    add(BOY.face, hd, mat({ roughness: .5, sheen: .25, sheenColor: new THREE.Color(1, .4, .25), clearcoat: .12, clearcoatRoughness: .5 }, { color: FACE })); add(BOY.hair, hd);
+    const face = add(BOY.face, hd, mat({ roughness: .5, sheen: .25, sheenColor: new THREE.Color(1, .4, .25), clearcoat: .12, clearcoatRoughness: .5 }, { color: FACE })), brows = add(BOY.hair, hd);
     this.eyes = new THREE.Group(); hd.add(this.eyes); add(merge([-1, 1].map((s) => tint(new THREE.SphereGeometry(EYE.r, 40, 30).translate(s * EYE.x, EYE.y, EYE.z), 1, 1, 1))), this.eyes, mat({ roughness: .12, clearcoat: 1, clearcoatRoughness: .05 }, { color: EYES, emis: 'totalEmissiveRadiance+=vec3(1.1)*gl;' }));
     this.lids = [-1, 1].map((s) => { const o = new THREE.Group(); o.position.set(s * EYE.x, EYE.y, EYE.z); hd.add(o); add(tint(new THREE.SphereGeometry(EYE.r + .0011, 32, 12, 0, Math.PI * 2, 0, Math.PI / 2), ...SKIN.map((v, i) => v * [.9, .8, .78][i])), o); return o; }); // the lids that turn down to blink
-    { const h = add(hair(), hd, H); h.scale.set(.815, .84, .885); h.position.set(0, .025, -.017); }
+    const locks = add(hair(), hd, H); locks.scale.set(.815, .84, .885); locks.position.set(0, .025, -.017); this.k = 1; this.look = { face, brows, locks, S, add, boy: locks.geometry };
     this.mask = add(merge([tint(new THREE.TorusGeometry(1, .14, 10, 36).scale(.128, .066, .1).translate(0, .006, .196), .98, .78, .05), tint(new THREE.TorusGeometry(.2, .012, 6, 40).rotateX(Math.PI / 2), .05, .05, .07)]), hd); const gl = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 12).scale(.12, .06, .02).translate(0, .006, .2), new THREE.MeshPhysicalMaterial({ color: 0x9fe8ff, transparent: true, opacity: .28, roughness: .05, depthWrite: false })); this.mask.add(gl);
     this.mask.position.z = -.014;
     this.fins = this.legs.map(([, , c]) => add(foil([-.05, -.04, .05], [.05, -.04, .05], [-.1, -.05, .36], [.1, -.05, .36], .008, [0, 1, 0], [.98, .78, .05]), c));
@@ -57,8 +58,12 @@ export class Hero {
     this.wave = 0; this.blink = 2; this.p = {}; this.ph = 0; this.t = Math.random() * 20; this.mode = ''; this.mix = 1; this.old = [...this.arms.flat(), ...this.legs.flat()].map((b) => [b, b.quaternion.clone()]); this.dip = this.dipV = this.acc = this.was = 0;
     this.gait = new Gait([-1, 1].map((s, i) => ({ x: s * .068, z: .035, walk: i / 2, run: i / 2 })), TALL - .045);
   }
-  dress([hide, hair]) { this.u.uHide.value.setRGB(...hide); this.u.uHair.value.setRGB(...hair); }
-  remove() { this.root.removeFromParent(); this.root.traverse((o) => { if (!Object.values(BOY).includes(o.geometry)) o.geometry?.dispose(); o.material?.dispose(); o.skeleton?.dispose(); }); }
+  dress([hide, , , her]) { this.u.uHide.value.setRGB(...hide); this.her = !!her; if (her) girl().then((m) => { if (this.her && !this.gone) this.be(m); }).catch(() => {}); else this.be(null); }
+  be(m) { // her own face, ringlets and height, on the same body
+    const L = this.look; L.face.geometry = (m || BOY).face; L.brows.geometry = (m || BOY).hair; L.locks.geometry = m ? m.curls : L.boy; this.root.scale.setScalar(this.k = m ? 1.08 : 1); this.head.scale.setScalar(m ? .885 : .93);
+    if (m && !L.flower) { L.flower = L.add(m.flower, this.head, L.S); L.flower.position.set(-.142, .098, .078); L.flower.rotation.set(-.35, -1.05, .2, 'YXZ'); } if (L.flower) L.flower.visible = !!m;
+  }
+  remove() { this.gone = true; this.look.boy.dispose(); this.root.removeFromParent(); this.root.traverse((o) => { if (!SHARED.has(o.geometry)) o.geometry?.dispose(); o.material?.dispose(); o.skeleton?.dispose(); }); }
   // mode: idle, run, air, swim or ride. Call this first, then put the root in its place, then call place().
   update(dt, mode, sp, pitch, turn) {
     if (this.floating) mode = 'air'; // the light of the mother ship lifts him
@@ -69,7 +74,7 @@ export class Hero {
   // `ground` gives the height of the land. It is not needed in the water or on an animal.
   place(ground) {
     const { dt, foot, mode, sp, turn, t, gait: G, wave } = this; if (dt === undefined) return; const R = this.root, B = this.body, g = this.p, k = damp(12, dt), L = (n, v, r = k) => (g[n] = g[n] === undefined ? v : g[n] + (v - g[n]) * r);
-    if (foot) { if (this.landing && ground) { R.updateMatrixWorld(true); G.land(this.legs.map(([, , c]) => { a0.set(0, 0, BALL).applyMatrix4(c.matrixWorld); a0.y = ground(a0.x, a0.z); return a0.clone(); })); this.landing = false; } if (ground) G.update(dt, R.position, R.rotation.y, 1, ground); } else G.reset();
+    if (foot) { if (this.landing && ground) { R.updateMatrixWorld(true); G.land(this.legs.map(([, , c]) => { a0.set(0, 0, BALL).applyMatrix4(c.matrixWorld); a0.y = ground(a0.x, a0.z); return a0.clone(); })); this.landing = false; } if (ground) G.update(dt, R.position, R.rotation.y, this.k, ground); } else G.reset();
     const run = foot ? G.pace : 0, go = foot ? clamp(G.speed / 1.6) : 0, sw = foot ? G.swing : 0, bob = foot ? G.bob : 0, still = foot ? 1 - go : 0, f = this.ph, s = Math.sin(f), br = Math.sin(t * 1.9), sway = Math.sin(t * .55) * still, look = Math.sin(t * .37) * Math.sin(t * .23 + 1) * still;
     // How the body leans, turns and rises. az: arms out from the side.
     const P = { bx: 0, by: TALL, bz: 0, cx: 0, a0: [0, 0], a1: [-.25, -.25], az: .13, l0: [0, 0], l1: [.05, .05], hx: 0, hz: 0 };
@@ -88,10 +93,10 @@ export class Hero {
   }
   // Bend each leg so that its foot is where the gait has put it.
   stand() {
-    const R = this.root, hips = this.hips; hips.position.y = 0; R.updateMatrixWorld(true); let low = 0;
+    const R = this.root, hips = this.hips, K = this.k; hips.position.y = 0; R.updateMatrixWorld(true); let low = 0;
     // The hips come down when a leg does not reach, for example on a slope.
-    const feet = this.gait.feet.map((f, i) => { const h = f.heel, c = Math.cos(h), s = Math.sin(h), a = a0.set(0, h > 0 ? SOLE * c + BALL * s : SOLE * c - HEEL * s, h > 0 ? -BALL * c + SOLE * s : -BALL - HEEL + HEEL * c + SOLE * s), y = f.yaw, p = V(f.p.x + a.z * Math.sin(y), f.p.y + a.y, f.p.z + a.z * Math.cos(y)); a1.set(...HIP); a1.x *= i ? 1 : -1; hips.localToWorld(a1); const flat = Math.hypot(p.x - a1.x, p.z - a1.z), r = THIGH + SHIN - .003, top = p.y + Math.sqrt(Math.max(.01, r * r - flat * flat)); if (f.down) low = Math.max(low, a1.y - top); return p; });
-    this.low = Math.max(low, (this.low || 0) * Math.exp(-14 * this.dt)); if (this.low > 1e-4) { hips.position.y = -Math.min(this.low, .16); R.updateMatrixWorld(true); }
+    const feet = this.gait.feet.map((f, i) => { const h = f.heel, c = Math.cos(h), s = Math.sin(h), a = a0.set(0, h > 0 ? SOLE * c + BALL * s : SOLE * c - HEEL * s, h > 0 ? -BALL * c + SOLE * s : -BALL - HEEL + HEEL * c + SOLE * s).multiplyScalar(K), y = f.yaw, p = V(f.p.x + a.z * Math.sin(y), f.p.y + a.y, f.p.z + a.z * Math.cos(y)); a1.set(...HIP); a1.x *= i ? 1 : -1; hips.localToWorld(a1); const flat = Math.hypot(p.x - a1.x, p.z - a1.z), r = (THIGH + SHIN - .003) * K, top = p.y + Math.sqrt(Math.max(.01, r * r - flat * flat)); if (f.down) low = Math.max(low, a1.y - top); return p; });
+    this.low = Math.max(low, (this.low || 0) * Math.exp(-14 * this.dt)); if (this.low > 1e-4) { hips.position.y = -Math.min(this.low / K, .16); R.updateMatrixWorld(true); }
     m0.copy(hips.matrixWorld).invert(); hips.getWorldQuaternion(q2).invert();
     this.legs.forEach(([a, b, c, d], i) => { const f = this.gait.feet[i], s = i ? 1 : -1; a1.set(...HIP); a1.x *= s; a2.copy(feet[i]).applyMatrix4(m0); a3.set(Math.sin(f.yaw), .15, Math.cos(f.yaw)).applyQuaternion(q2); const e = bend(a1, a2, THIGH, SHIN, a3, 1, q0); a.quaternion.copy(q0); b.quaternion.setFromAxisAngle(X, e); q1.copy(q0).multiply(b.quaternion).invert(); q0.setFromEuler(E.set(f.heel, f.yaw, 0, 'YXZ')); E.order = 'XYZ'; c.quaternion.copy(q1).multiply(q2).multiply(q0); d.quaternion.setFromAxisAngle(X, -Math.max(0, f.heel) * (f.down ? 1 : .35)); });
   }
