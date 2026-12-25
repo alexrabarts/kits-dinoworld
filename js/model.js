@@ -11,7 +11,7 @@ async function load(name) {
     for (let i = 0; i < h.n; i++) { const a = (c[i * 4 + 3] / 255) ** 2 * .8 + .2; for (let j = 0; j < 3; j++) { P[i * 3 + j] = h.lo[j] + p[i * 3 + j] / 65535 * h.size; N[i * 3 + j] = n[i * 3 + j] / 127; C[i * 3 + j] = (c[i * 4 + j] / 255) ** 2 * a; } }
     g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(N, 3)); g.setAttribute('color', new THREE.BufferAttribute(C, 3)); g.setAttribute('kind', new THREE.BufferAttribute(Float32Array.from(k), 1));
     if (h.skin) { g.setAttribute('skinIndex', new THREE.BufferAttribute(Uint16Array.from(take(Uint8Array, h.n * 4)), 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(Float32Array.from(take(Uint8Array, h.n * 4), (v) => v / 255), 4)); }
-    g.setIndex(new THREE.BufferAttribute(take(h.big ? Uint32Array : Uint16Array, h.tri * 3), 1)); out[h.name] = g;
+    g.setIndex(new THREE.BufferAttribute(take(h.big ? Uint32Array : Uint16Array, h.tri * 3), 1)); g.userData.bones = h.bones; out[h.name] = g;
   }
   return out;
 }

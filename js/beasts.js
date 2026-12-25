@@ -5,6 +5,10 @@ import { uw } from './water.js';
 import { Shark } from './shark.js';
 import { REX, MEG, CAVE } from './world.js';
 import { uphill, pen } from './map.js';
+import { model } from './model.js';
+import { Gait, bend } from './gait.js';
+
+const SKINS = await model('beasts');
 
 const GUM = [.42, .07, .08], TOOTH = [.95, .92, .8], CLAW = [.12, .1, .08], TAU = Math.PI * 2;
 const painter = (c) => (p, s, t, m) => {
@@ -104,44 +108,56 @@ SPECIES[BABY] = { name: 'Kitosaurus', kind: 'air', all: 1, fact: 'Nobody has eve
   neck: { at: [1.5, 1.05], keys: [[0, 0, .38, .46], [.35, .5, .29, .34], [.55, .95, .4, .42], [.95, 1.02, .42, .4], [1.35, .88, .27, .26], [1.62, .82, .06, .07]] }, eye: [.35, 1.12, .98, .12], wings: 1, wingAt: [.42, 1.85, .35], wingK: .62, wingC: [[.95, .45, .7], [1, .75, .35], [.16, .3, .75]],
   legs: both((s) => [{ x: s * .42, z: -.75, H: 1.25, L: [.5, .5], A: [-.25, .38], r: [.36, .2, .16], fh: .12, toes: 3, foot: .24 }, { x: s * .4, z: .85, H: 1.2, L: [.5, .5], A: [.22, -.3], r: [.28, .17, .14], fh: .12, toes: 3, foot: .22 }]),
   extra: (N, pt, B, o) => { const g = [1.3, .85, .2]; N.push(...both((s) => horn([[s * .2, 1.32, .72], [s * .3, 1.62, .62], [s * .3, 1.86, .42]], .085, g)), foil([0, 1.35, .95], [0, 1.2, .45], [0, 1.85, .5], [0, 1.6, .15], .03, [1, 0, 0], [.95, .28, .55], [1, .8, .3], .3)); for (let i = 0; i < 9; i++) { const q = skinAt(o.body, .5 - i * .42, Math.PI / 2); if (i !== 1 && i !== 2) B.push(cone(.1 * (1.2 - i * .09), .34 * (1.2 - i * .08), q.add(V(0, -.04, 0)), V(0, 1, -.5), i % 2 ? g : [.95, .28, .55], 6)); } B.push(tint(new THREE.OctahedronGeometry(.24, 0).scale(.45, 1, 1.5).translate(0, 1.07, -3.5), 1, .75, .3)); } };
-const VP = 'uniform float uPh,uAmp,uZ,uK;', SWAY = '{float b=max(0.,uZ-position.z);transformed.x+=sin(uPh+position.z*uK)*uAmp*b*b;}';
 const FP = 'uniform float uHappy,uHit,uS;';
 const cache = {};
+// Parts that JS makes (eyes, horns, teeth, sails) join the skin from Blender. pick(x, y, z) names the bone that carries a point.
+function join(skin, parts) {
+  const all = [[skin, null, [0, 0, 0]], ...parts.map(([l, pick, at]) => [merge(l), pick, at])], n = all.reduce((a, [g]) => a + g.attributes.position.count, 0), out = new THREE.BufferGeometry(), F = (k) => new Float32Array(n * k), P = F(3), N = F(3), C = F(3), W = F(4), I = new Uint16Array(n * 4), X = []; let v = 0;
+  for (const [g, pick, at] of all) {
+    const { position: p, normal, color } = g.attributes, c = p.count; N.set(normal.array.subarray(0, c * 3), v * 3); C.set(color.array.subarray(0, c * 3), v * 3); if (g.index) for (const i of g.index.array) X.push(i + v); else for (let i = 0; i < c; i++) X.push(i + v);
+    for (let i = 0; i < c; i++) { const x = p.getX(i) + at[0], y = p.getY(i) + at[1], z = p.getZ(i) + at[2]; P.set([x, y, z], (v + i) * 3); if (pick) { I[(v + i) * 4] = pick(x, y, z); W[(v + i) * 4] = 1; } }
+    if (!pick) { I.set(g.attributes.skinIndex.array, 0); W.set(g.attributes.skinWeight.array, 0); } v += c;
+  }
+  const set = (k, a, m) => out.setAttribute(k, new THREE.BufferAttribute(a, m)); set('position', P, 3); set('normal', N, 3); set('color', C, 3); set('skinIndex', I, 4); set('skinWeight', W, 4); out.setIndex(X); out.computeBoundingSphere(); out.boundingSphere.radius *= 1.12; return out;
+}
+// The thin skin of a wing. keys: [how far out, front edge, back edge]. It sags a little between the arm and the back edge.
+function sheet(s, keys, sag, c0, c1) {
+  const pos = [], col = [], idx = [], N = 22, M = 9, L = keys[keys.length - 1][0]; for (let i = 0; i <= N; i++) { const x = i / N * L; let k = 0; while (k < keys.length - 2 && keys[k + 1][0] < x) k++; const a = keys[k], b = keys[k + 1], t = smooth(0, 1, (x - a[0]) / (b[0] - a[0])) * .4 + (x - a[0]) / (b[0] - a[0]) * .6, f = lerp(a[1], b[1], t), r = lerp(a[2], b[2], t); for (let j = 0; j <= M; j++) { const v = j / M, rib = .9 + .1 * Math.cos((x * 2.2 + v * 1.4) * TAU); pos.push(s * x, Math.sin(v * Math.PI * .8) * sag * (.6 + .4 * rib), lerp(f, r, v)); const q = clamp(i / N * .75 + v * .25), h = (.8 + .2 * rib) * (1 - .25 * smooth(.8, 1, v)); col.push(...c0.map((c, n) => lerp(c, c1[n], q) * h)); } }
+  const W = M + 1; for (let i = 0; i < N; i++) for (let j = 0; j < M; j++) { const p = i * W + j, q = p + W, A = [p, q, p + 1, q, q + 1, p + 1]; idx.push(...(s > 0 ? A : A.reverse())); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals(); return g;
+}
 function models(key) {
-  if (cache[key]) return cache[key]; const o = SPECIES[key], pt = painter(o.c), B = [], N = [], J = [];
-  // The front of the body and the root of the neck each taper inside the other. At equal radius the two skins would flicker.
-  const [f, ...rest] = o.body, n0 = o.neck.keys[0], front = [[f[0], f[1], f[2] * .6, f[3] * .6], ...rest], root = [[n0[0] - n0[2] * .55, n0[1], n0[2] * .55, n0[3] * .55], ...o.neck.keys];
-  B.push(tube(front, { rows: 90, seg: 34, paint: pt }));
-  const lip = o.neck.lip, mod = lip ? (p) => { if (p[2] > lip[0] && p[1] < lip[1]) { p[1] = lip[1]; return 1; } return 0; } : null;
-  N.push(tube(root, { rows: 80, seg: 30, paint: pt, mod })); if (o.eye) N.push(...both((s) => eye(s, o.eye)));
+  if (cache[key]) return cache[key]; const o = SPECIES[key], pt = painter(o.c), B = [], N = [], J = []; if (o.eye) N.push(...both((s) => eye(s, o.eye)));
   if (o.jaw) J.push(tube(o.jaw.keys, { rows: 26, seg: 22, paint: (p, s, t, m) => (m ? [.5, .1, .1] : pt(p, Math.min(s, -.3), t, 0)), mod: (p) => { if (p[1] > .05) { p[1] = .05 - (1 - Math.min(1, Math.abs(p[0]) / .3)) * .03; return 1; } return 0; } }));
   o.extra?.(N, pt, B, o, J);
-  const legs = o.legs.map((g) => { const drop = g.A.map((_, i) => Math.cos(g.A.slice(0, i + 1).reduce((a, b) => a + b, 0))), sum = g.L.reduce((a, l, i) => a + l * drop[i], 0), f = g.arm ? g.len : (g.H - g.fh) / sum;
-    const seg = g.L.map((l, i) => { l *= f; const a = g.r[i], b = g.r[i + 1]; return { l, g: merge([tube([[0, a * .8, a * .45, a * .45], [0, a * .3, a * .8, a * .9], [0, -l * .25, a * .95, a * 1.1], [0, -l * .65, lerp(a, b, .65), lerp(a, b, .65)], [0, -l, b, b * 1.05], [0, -l - b * .6, b * .5, b * .5]], { rows: 20, seg: 16, paint: (p) => pt([p[0], p[1] + 2, p[2]], -.05, 0, 0) })]) }; });
-    const ft = [], w = g.r[g.r.length - 1]; if (g.foot) { ft.push(tint(new THREE.SphereGeometry(1, 14, 10).scale(w * 1.25, Math.max(g.fh, .02) * 1.1, w * 1.35).translate(0, 0, 0), ...o.c.mid)); for (let i = 0; i < g.toes; i++) { const a = (i / (g.toes - 1) - .5) * 1.25, d = V(Math.sin(a), -.06, Math.cos(a)), e = d.clone().multiplyScalar(g.foot); e.y = -g.fh * .55; ft.push(rod(V(0, -g.fh * .2, 0), e, w * .55, w * .36, o.c.mid, 8), cone(w * .3, g.foot * .4, e, V(d.x, -.22, d.z), CLAW, 6)); } }
-    if (g.arm) for (const a of [-.35, .35]) ft.push(rod(V(0, w, 0), V(a * w * 2.4, -w * 1.3, w * .8), w * .5, w * .32, o.c.mid, 7), cone(w * .3, w * 2, V(a * w * 2.4, -w * 1.3, w * .8), V(a * .4, -1, .5), CLAW, 6));
-    return { ...g, seg, ft: ft.length ? merge(ft) : null }; });
+  const skin = SKINS[key], bones = skin.userData.bones.map((b) => ({ ...b })), at = bones.map(() => null); bones.forEach((b, i) => { at[i] = b.p < 0 ? V(...b.at) : V(...b.at).add(at[b.p]); }); // this is right for the tail and the neck, which start straight
+  const ids = (s) => bones.flatMap((b, i) => (b.n.startsWith(s) ? [i] : [])), tail = ids('tail'), neck = ids('neck'), head = neck[neck.length - 1], step = at[tail[0]].z - at[tail[1]].z, root = [0, ...o.neck.at], parts = [];
+  if (B.length) parts.push([B, (x, y, z) => { const k = Math.floor((at[tail[0]].z - z) / step + .5); return k < 1 ? 0 : tail[Math.min(k, tail.length) - 1]; }, [0, 0, 0]]);
+  if (N.length) parts.push([N, (x, y, z) => { let i = neck.length - 1; while (i > 0 && (z - at[neck[i]].z) * .7 + (y - at[neck[i]].y) * .7 < -.25 * o.eye[3] / .085) i--; return neck[i]; }, root]);
+  if (J.length) { const p = V(...root).add(V(0, ...o.jaw.at)), i = bones.length; bones.push({ n: 'jaw', p: head, at: p.clone().sub(at[head]).toArray(), a: 0 }); parts.push([J, () => i, p.toArray()]); }
+  const legs = o.legs.map((g, i) => { const b = ids(`leg${i}_`); return { ...g, b, l: b.slice(1).map((k) => -bones[k].at[1]) }; });
   const flips = (o.flip || []).flatMap(([x, y, z, L, w]) => both((s) => ({ s, at: V(s * x, y, z), g: foil([0, 0, w * .5], [0, 0, -w * .5], [s * L, 0, -w * .75], [s * L * .94, 0, -w * 1.05], .09, [0, 1, 0], o.c.mid, o.c.top, .45) })));
-  let wing = null; if (o.wings) { const [w, W2, e] = o.wingC || [[.72, .5, .33], [.72, .5, .33], [.4, .22, .14]]; wing = [-1, 1].map((s) => ({ s, a: merge([foil([0, 0, .5], [0, -.02, -1], [s * 2.3, 0, .75], [s * 2.3, 0, -.55], .02, [0, 1, 0], w, W2, .05), rod(V(0, 0, .5), V(s * 2.3, 0, .75), .1, .06, e, 8)]), b: merge([foil([0, 0, .75], [0, 0, -.55], [s * 3.4, 0, -.35], [s * 3.2, 0, -.5], .015, [0, 1, 0], W2, o.wingC ? w : e, .5), rod(V(0, 0, .75), V(s * 1.9, 0, .55), .06, .04, e, 7), rod(V(s * 1.9, 0, .55), V(s * 3.4, 0, -.35), .04, .012, e, 7)]) })); }
-  return cache[key] = { B: merge(B), N: merge(N), J: J.length ? merge(J) : null, legs, flips, wing };
+  let wing = null; if (o.wings) { const [w, W2, e] = o.wingC || [[.72, .5, .33], [.72, .5, .33], [.4, .22, .14]]; wing = [-1, 1].map((s) => ({ s, a: merge([sheet(s, [[0, .5, -1.15], [.5, .62, -.98], [1.2, .72, -.62], [2.3, .75, -.42]], .1, w, W2), rod(V(0, 0, .5), V(s * 1.1, .03, .72), .11, .08, e, 10), rod(V(s * 1.1, .03, .72), V(s * 2.3, 0, .75), .08, .07, e, 10), ball(.1, s * 2.3, 0, .75, e, 10), ...[.6, .75, .9].map((z) => rod(V(s * 2.3, 0, .75), V(s * (2.2 + z * .3), -.05, z + .25), .03, .012, e, 6))]), b: merge([sheet(s, [[0, .75, -.42], [.7, .66, -.5], [1.7, .36, -.62], [2.8, -.12, -.85], [3.7, -.78, -.82]], .08, W2, o.wingC ? w : e), rod(V(0, 0, .75), V(s * 1.7, 0, .36), .065, .045, e, 9), rod(V(s * 1.7, 0, .36), V(s * 3.7, 0, -.78), .045, .01, e, 9)]) })); }
+  return cache[key] = { geo: join(skin, parts), bones, tail, neck, legs, flips, wing };
 }
 
 export class Beast {
   constructor(scene, key, pos, i = 0) {
     const o = this.o = SPECIES[key]; this.key = key; this.k = o.k || 1; this.root = new THREE.Group(); this.root.scale.setScalar(this.k); scene.add(this.root); this.scene = scene; this.pos = pos.clone(); this.homeP = pos.clone(); this.yaw = i * 2.1; this.pitch = 0; this.roll = 0; this.speed = 0; this.ph = i * 1.7; this.friend = false; this.fed = 0; this.need = o.feeds; this.state = 'roam'; this.t = 0; this.turn = i * 3; this.to = pos.clone(); this.dir = V(0, 0, 1); this.mouth = V(); this.happy = 0; this.open = 0; this.look = 0; this.rad = o.rad * (o.shark ? 1 : this.k); this.sleep = 0; this.lift = 0;
-    this.u = { uPh: { value: 0 }, uAmp: { value: .02 }, uZ: { value: 0 }, uK: { value: 1 }, uHappy: { value: 0 }, uHit: { value: 0 }, uS: { value: 3.4 / Math.max(.25, this.rad) } };
+    this.u = { uHappy: { value: 0 }, uHit: { value: 0 }, uS: { value: 3.4 / Math.max(.25, this.rad) } };
     if (o.shark) { this.sh = new Shark(o.shark); this.sh.root.scale.set(o.len * (o.wide || 1), o.len * (o.wide ? 1.12 : 1), o.len); this.root.add(this.sh.root); }
     else {
-      const m = models(key), sea = o.kind === 'sea', L = o.len; this.u.uK.value = sea ? 4.2 / L : 2.6 / L; this.u.uZ.value = sea ? L * .06 : -L * .06; this.u.uAmp.value = (sea ? 1.1 : .55) / L;
-      const mat = (sway) => uw(new THREE.MeshPhysicalMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: sea ? .38 : .66, clearcoat: sea ? .4 : 0, clearcoatRoughness: .35 }), { uniforms: this.u, vpars: VP, vert: sway ? SWAY : '', fpars: FP,
+      const m = models(key), sea = o.kind === 'sea';
+      const mat = () => uw(new THREE.MeshPhysicalMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: sea ? .38 : .66, clearcoat: sea ? .4 : 0, clearcoatRoughness: .35 }), { uniforms: this.u, fpars: FP,
         // Scales soften, then fade to their average, before the gaps between them are thinner than a pixel.
         color: 'vec2 sq=vec2(vObj.z+vObj.x*.6,vObj.y+vObj.x*.5)*uS*3.;vec2 su=sq/12.;vec4 sc=tA(5.,su),sn=tN(5.,su);diffuseColor.rgb*=(.38+1.05*sc.r)*mix(.8,1.04,sn.z);',
         normal: 'normal=bend(normal,su,sn.xy*.8);',
         emis: 'totalEmissiveRadiance+=vec3(1.,.55,.12)*uHappy*.3+vec3(1.,.3,.03)*uHit*(.22+.16*sin(uTime*9.));' });
-      const M = mat(true), M0 = mat(false), add = (g, p, mt = M0) => { const x = new THREE.Mesh(g, mt); x.castShadow = x.receiveShadow = true; p.add(x); return x; };
-      this.bod = new THREE.Group(); this.root.add(this.bod); add(m.B, this.bod, M); this.neck = new THREE.Group(); this.neck.position.set(0, ...o.neck.at); this.bod.add(this.neck); add(m.N, this.neck);
-      if (m.J) { this.jaw = new THREE.Group(); this.jaw.position.set(0, ...o.jaw.at); this.neck.add(this.jaw); add(m.J, this.jaw); }
-      this.legs = m.legs.map((g, i) => { const gs = []; let p = new THREE.Group(); p.position.set(g.x, g.H, g.z); this.bod.add(p); g.seg.forEach((s, j) => { gs.push(p); add(s.g, p); const n = new THREE.Group(); n.position.y = -s.l; p.add(n); p = n; }); if (g.ft) add(g.ft, p); gs.push(p); return { ...g, gs, ph: g.arm ? 0 : m.legs.filter((x) => !x.arm).length > 2 ? [0, Math.PI * .5, Math.PI, Math.PI * 1.5][i % 4] : (g.x > 0 ? 0 : Math.PI) }; });
+      const M = mat(), add = (g, p) => { const x = new THREE.Mesh(g, M); x.castShadow = x.receiveShadow = true; p.add(x); return x; };
+      const bones = this.bones = m.bones.map((b) => { const x = new THREE.Bone(); x.position.set(...b.at); x.rotation.x = b.a; return x; }); m.bones.forEach((b, i) => (b.p < 0 ? this.root : bones[b.p]).add(bones[i])); this.bod = bones[0];
+      const skin = this.skin = new THREE.SkinnedMesh(m.geo, M); skin.castShadow = skin.receiveShadow = true; this.root.add(skin); this.root.updateMatrixWorld(true); skin.bind(new THREE.Skeleton(bones), skin.matrixWorld); skin.boundingSphere = m.geo.boundingSphere.clone();
+      this.tail = m.tail.map((i) => bones[i]); this.neck = m.neck.map((i) => bones[i]); if (o.jaw) this.jaw = bones[bones.length - 1]; this.legs = m.legs.map((g) => ({ ...g, gs: g.b.map((i) => bones[i]) }));
+      const walk = this.walk = this.legs.filter((l) => !l.arm), four = walk.length > 2; if (walk.length) { const H = walk.reduce((a, l) => a + l.H, 0) / walk.length; this.H = H; this.gait = new Gait(walk.map((l) => { const back = l.z === Math.min(...walk.map((q) => q.z)), side = l.x > 0 ? .5 : 0; return { x: l.x, z: l.z + (four ? 0 : H * .06), walk: side + (back ? 0 : .75), run: side + (back ? 0 : .5) }; }), H, four ? { long: .8, short: .3, lift: [.1, .2], out: .04, push: [.5, .7] } : { long: 1, short: .4, lift: [.13, .24], out: .05, push: [.6, .85] }); this.gait.ph = i * .37 % 1; }
       this.flips = m.flips.map((f) => { const p = new THREE.Group(); p.position.copy(f.at); this.bod.add(p); add(f.g, p); return { p, s: f.s, z: f.at.z }; });
       if (m.wing) this.wings = m.wing.map((w) => { const a = new THREE.Group(), b = new THREE.Group(); const at = o.wingAt || [.2, .1, 0]; a.position.set(w.s * at[0], at[1], at[2]); a.scale.setScalar(o.wingK || 1); b.position.set(w.s * 2.3, 0, 0); this.bod.add(a); a.add(b); add(w.a, a); add(w.b, b); return { a, b, s: w.s }; });
     }
@@ -207,21 +223,45 @@ export class Beast {
     const o = this.o, u = this.u, sp = this.speed, land = o.kind === 'land' || !!this.low; this.open += (open - this.open) * damp(10, dt); this.look += (look - this.look) * damp(3, dt); this.u.uHappy.value += ((this.happy > 0 ? 1 : 0) - this.u.uHappy.value) * damp(5, dt); u.uHit.value += ((this.dizzy ? 1 : 0) - u.uHit.value) * damp(6, dt);
     if (this.sh) { this.sh.gape = Math.max(this.open, this.happy > 0 ? .5 : .05); this.sh.update(dt, sp * .5, -this.roll * 2); this.sh.u.uHit.value = this.dizzy ? .1 + .06 * Math.sin(this.ph * 9) : 0; if (this.gold) this.sh.u.uGold.value = Math.min(1, this.sh.u.uGold.value + dt * .6); this.ph += dt; }
     else {
-      const st = o.legs[0]?.H ? o.legs[0].H * this.k * 1.5 : 1; this.ph += dt * (land ? sp / st * 2.1 : 1.2 + sp * .16); u.uPh.value += dt * (land ? 1.3 + sp * .25 : 1.6 + sp * .3); const run = clamp(sp / (st * 2.4)), A = clamp(sp / st * 1.6, 0, 1) * (.42 + run * .22) * (land ? 1 : .25), T = g.time || 0;
-      for (const L of this.legs) { if (L.arm) { L.gs[0].rotation.x = L.A[0] + Math.sin(T * 2 + this.ph * .3) * .08 - run * .3; L.gs[1].rotation.x = L.A[1]; continue; } const f = this.ph + L.ph, sw = Math.sin(f) * A, li = Math.max(0, Math.cos(f)) * A; let sum = 0; L.A.forEach((a, i) => { const r = a + (i === 0 ? -sw * 1.05 - li * .5 : i === 1 ? li * 1.5 * (L.A.length > 2 || L.z <= 0 ? 1 : -1) : -li * .7); L.gs[i].rotation.x = r; sum += r; }); L.gs[L.A.length].rotation.x = -sum + li * .7; }
-      const b = land ? Math.abs(Math.sin(this.ph)) * A * st * .055 : 0, hop = this.happy > 0 && land ? Math.abs(Math.sin(this.happy * 7)) * st * .1 : 0; this.bod.position.y = b + hop + Math.sin(T * 1.4 + this.yaw) * .01 * st;
-      const graze = land && !o.hunt && !this.ridden && this.look < .3 && sp < .4 && this.happy <= 0 ? 1 : 0; this.gz = (this.gz || 0) + (graze - (this.gz || 0)) * damp(1.3, dt); let ny = 0; if (this.look > .02 && !this.ridden) { ny = Math.atan2(g.pos.x - this.pos.x, g.pos.z - this.pos.z) - this.yaw; ny = clamp(Math.atan2(Math.sin(ny), Math.cos(ny)), -.9, .9) * this.look; }
-      this.neck.rotation.set(this.gz * (key3(this.key)) + Math.sin(T * 1.1 + this.homeP.x) * .035 + Math.sin(this.ph * 2) * A * .05 - this.open * .16 + (this.dizzy ? .2 + Math.sin(this.t * 4) * .08 : 0), ny + (this.dizzy ? Math.sin(this.t * 3) * .25 : land ? 0 : Math.sin(u.uPh.value) * .05), 0, 'YXZ');
-      if (this.jaw) this.jaw.rotation.x = .02 + this.open * .55;
-      for (const f of this.flips) { const q = T * (1.5 + sp * .1) + (f.z < 0 ? 1.6 : 0); f.p.rotation.set(Math.cos(q) * .28, 0, f.s * (Math.sin(q) * .42 - .15)); }
+      this.moveBody(dt, g, open, land); this.sync(dt); if (land && this.gait) this.stand(dt, g); else if (this.gait) { this.gait.reset(); this.hang(dt); }
+      for (const f of this.flips) { const q = (g.time || 0) * (1.5 + sp * .1) + (f.z < 0 ? 1.6 : 0); f.p.rotation.set(Math.cos(q) * .28, 0, f.s * (Math.sin(q) * .42 - .15)); }
       if (this.wings && this.low && !(this.happy > 0)) for (const q of this.wings) { q.a.rotation.z += (q.s * 1.05 - q.a.rotation.z) * damp(6, dt); q.b.rotation.z += (-q.s * 2.1 - q.b.rotation.z) * damp(6, dt); }
       else if (this.wings) { this.flap = (this.flap || 0) + dt * (this.pitch > .05 || sp > 14 ? 5.5 : 2.6); for (const q of this.wings) { q.a.rotation.z = q.s * (Math.sin(this.flap) * .38 + .1); q.b.rotation.z = q.s * (Math.sin(this.flap - .9) * .42 - .08); } }
     }
     this.sync(dt); if (this.stars) { this.stars.visible = !!this.dizzy; if (this.dizzy) { this.stars.rotation.y += dt * 4; this.stars.position.copy(this.mouth); this.stars.position.y = Math.max(this.stars.position.y, this.pos.y + (this.o.shark ? 1 : 0)) + this.rad * 1.3 + .4; } }
   }
+  // Neck, tail and the lean of the body. The tail trails behind a turn; the head stays level.
+  moveBody(dt, g, open, land) {
+    const o = this.o, sp = this.speed, T = g.time || 0, L = o.len * this.k, B = this.bod, e = this.dizzy ? 1 : 0; let d = this.yaw - (this.yaw0 ?? this.yaw); this.yaw0 = this.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)) / Math.max(dt, .001); this.spin = (this.spin || 0) + (clamp(d, -3, 3) - (this.spin || 0)) * damp(5, dt); this.ph += dt * (land ? .9 + sp / L * 1.2 : 1.4 + sp * .3 * Math.sqrt(8 / L));
+    const graze = land && !o.hunt && !this.ridden && this.look < .3 && sp < .4 && this.happy <= 0 ? 1 : 0; this.gz = (this.gz || 0) + (graze - (this.gz || 0)) * damp(1.3, dt); let ny = 0; if (this.look > .02 && !this.ridden) { ny = Math.atan2(g.pos.x - this.pos.x, g.pos.z - this.pos.z) - this.yaw; ny = clamp(Math.atan2(Math.sin(ny), Math.cos(ny)), -.9, .9) * this.look; }
+    this.ny = (this.ny || 0) + (ny + this.spin * .18 - (this.ny || 0)) * damp(5, dt); const gait = land && this.gait, run = gait ? this.gait.pace : 0, go = gait ? clamp(this.gait.speed / (this.H * this.k)) : 0, beat = gait ? this.gait.swing * go : 0, nod = gait ? this.gait.bob * go : 0;
+    const nx = this.gz * key3(this.key) + Math.sin(T * 1.1 + this.homeP.x) * .035 - this.open * .16 + run * .08 + (e ? .2 + Math.sin(this.t * 4) * .08 : 0), side = this.ny + (e ? Math.sin(this.t * 3) * .25 : land ? 0 : Math.sin(this.ph) * .05), [a, b, c] = this.neck, tilt = B.rotation.x;
+    a.rotation.set(nx * .55 - tilt * .5 + nod * .025, side * .35 - beat * .03, 0, 'YXZ'); b.rotation.set(nx * .3 - nod * .02, side * .35, 0, 'YXZ'); c.rotation.set(nx * .15 - tilt * .3 - nod * .015 + (graze ? Math.sin(T * 3.1 + this.homeP.z) * .03 * this.gz : 0), side * .3 + beat * .03, -side * .12, 'YXZ'); if (this.jaw) this.jaw.rotation.x = .02 + this.open * .55;
+    const sea = o.kind === 'sea', amp = land ? .05 + go * .05 : sea ? .13 + Math.min(.1, sp * .008) : .03; this.tail.forEach((t, i) => { const w = gait && go > .3 ? -Math.cos(TAU * (this.gait.ph - .02) - i * .55) : Math.sin(this.ph - i * .8); t.rotation.set((land ? Math.sin(this.ph * 1.3 - i * .7) * .02 - nod * .02 - (i === 0 ? tilt * .6 : 0) : 0) + (this.happy > 0 && land ? -.05 : 0), w * amp * (sea ? .6 + i * .22 : 1) - this.spin * .075 + (this.happy > 0 && land ? Math.sin(this.happy * 9 - i * .6) * .13 : 0), 0); });
+    if (!land) B.rotation.y = sea ? -Math.sin(this.ph + .9) * .03 : 0;
+  }
+  // Put each foot where the gait has it, and move the body to suit.
+  stand(dt, g) {
+    const w = g.world, k = this.k, G = this.gait, R = this.root, B = this.bod, H = this.H, T = g.time || 0, ground = this.ground ||= (x, z) => w.height(x, z); G.update(dt, this.pos, this.yaw, k, ground); const go = clamp(G.speed / (H * k)), four = this.walk.length > 2, sn = Math.sin(this.yaw), cs = Math.cos(this.yaw);
+    // The slope under the feet turns the body: all of it for four legs, a little for two.
+    const z = this.o.len * k * .16, x = Math.max(.3, this.rad * .6), dz = clamp((ground(this.pos.x + sn * z, this.pos.z + cs * z) - ground(this.pos.x - sn * z, this.pos.z - cs * z)) / (2 * z), -.6, .6), dx = clamp((ground(this.pos.x + cs * x, this.pos.z - sn * x) - ground(this.pos.x - cs * x, this.pos.z + sn * x)) / (2 * x), -.4, .4), f = damp(6, dt), crouch = this.state === 'aim' ? .1 : this.happy > 0 ? .05 + .05 * Math.sin(this.happy * 9) : 0; this.down = (this.down || 0) + (crouch - (this.down || 0)) * damp(12, dt);
+    this.tx = (this.tx || 0) + (-Math.atan(dz) * (four ? .95 : .35) + (four ? 0 : G.pace * .05) + this.down * .4 - (this.tx || 0)) * f; this.tz = (this.tz || 0) + (Math.atan(dx) * (four ? .8 : .3) - clamp(this.spin * G.speed * .012, -.16, .16) - (this.tz || 0)) * f;
+    const beat = G.swing * go, bob = G.bob * go; B.rotation.set(this.tx + (four ? Math.cos(TAU * (G.ph + .12)) * go * G.pace * .035 : -bob * .012), beat * (four ? .02 : .045), this.tz + beat * (four ? .018 : .03), 'YXZ'); B.position.set(beat * H * (four ? .02 : .035) * (1 - G.pace * .5), 0, 0); const base = H * ((1 - G.pace) * .015 * go + G.pace * .045 + this.down) - bob * H * lerp(.012, .026, G.pace) - Math.sin(T * 1.4 + this.homeP.x) * H * .004; B.position.y = -base; R.updateMatrixWorld(true); let low = 0;
+    const to = this.walk.map((l, i) => { // where the ankle is, and how far the hip must come down
+      const f = G.feet[i], n = l.l.length, up = Math.max(0, f.heel), y = f.yaw, p = l.to ||= V(); let fwd = 0, h = Math.max(l.fh, .02) * k;
+      if (n > 2) { const a = l.A[0] + l.A[1] + l.A[2] + up * .9, m = l.l[2] * k; l.pitch = a; fwd = Math.sin(a) * m; h += Math.cos(a) * m; } else { l.pitch = 0; const F = l.foot * k * .8; fwd = F - Math.cos(up) * F + h * Math.sin(up); h = h * Math.cos(up) + Math.sin(up) * F; }
+      p.set(f.p.x + fwd * Math.sin(y), f.p.y + h, f.p.z + fwd * Math.cos(y)); a1.set(l.x, l.H, l.z); B.localToWorld(a1); const r = (l.l[0] + l.l[1]) * k * .995, flat = Math.hypot(p.x - a1.x, p.z - a1.z), top = p.y + Math.sqrt(Math.max(.01 * r * r, r * r - flat * flat)); if (f.down) low = Math.max(low, a1.y - top); return p; });
+    this.sink = Math.max(low, (this.sink || 0) * Math.exp(-10 * dt)); if (this.sink > 1e-4) { B.position.y -= Math.min(this.sink / k, H * .4); R.updateMatrixWorld(true); }
+    m0.copy(B.matrixWorld).invert(); B.getWorldQuaternion(q2).invert();
+    this.walk.forEach((l, i) => { const f = G.feet[i], s = l.A[0] < 0 ? 1 : -1, n = l.l.length, [a, b, c, d] = l.gs; a1.set(l.x, l.H, l.z); a2.copy(to[i]).applyMatrix4(m0); a3.set(Math.sin(f.yaw), 0, Math.cos(f.yaw)).applyQuaternion(q2); const e = bend(a1, a2, l.l[0], l.l[1], a3, s, q0); a.quaternion.copy(q0); b.quaternion.setFromAxisAngle(AX, e); q0.multiply(b.quaternion); const up = Math.max(0, f.heel);
+      if (n > 2) { q1.setFromEuler(E.set(l.pitch, f.yaw, 0, 'YXZ')).premultiply(q2); c.quaternion.copy(q0).invert().multiply(q1); d.quaternion.setFromAxisAngle(AX, -l.pitch + (f.down ? 0 : up * .8)); }
+      else { q1.setFromEuler(E.set(up, f.yaw, 0, 'YXZ')).premultiply(q2); c.quaternion.copy(q0).invert().multiply(q1); } });
+    for (const L of this.legs) if (L.arm) { L.gs[0].rotation.x = L.A[0] + Math.sin(T * 2 + this.homeP.x) * .06 - G.pace * .3 + beat * .12 * Math.sign(L.x); L.gs[1].rotation.x = L.A[1] - this.open * .2; }
+  }
+  hang(dt) { const B = this.bod, f = damp(5, dt); B.rotation.x *= 1 - f; B.rotation.z *= 1 - f; B.position.multiplyScalar(1 - f); this.legs.forEach((l) => l.gs.forEach((b, i) => { const n = l.gs.length - 1; E.set(i === 0 ? l.A[0] + .55 : i < n ? l.A[i] * 1.3 : .5, 0, 0, 'XYZ'); b.quaternion.slerp(q0.setFromEuler(E), f); })); }
   sync() { const o = this.o; this.root.position.copy(this.pos); this.root.rotation.set(-this.pitch, this.yaw, o.kind === 'land' ? 0 : this.roll * 1.2, 'YXZ'); const f = o.shark ? o.len * .42 : (o.neck.at[1] + o.neck.keys[o.neck.keys.length - 1][0] * .8) * this.k, y = o.shark ? 0 : (o.neck.at[0] + o.neck.keys[o.neck.keys.length - 2][1]) * this.k; this.mouth.copy(this.pos).addScaledVector(this.dir, f); this.mouth.y += y; }
   seat(out) { const [r, z] = this.o.ride, y = this.o.body ? skinAt(this.o.body, z, Math.PI / 2).y + .03 / this.k : r; return (this.root.updateMatrixWorld(), (this.bod || this.root).localToWorld(out.set(0, y, z))); }
   remove() { this.scene.remove(this.root); if (this.stars) this.scene.remove(this.stars); }
 }
 const key3 = (k) => ({ alamosaurus: .1, triceratops: .22, ankylosaurus: .2, parasaurolophus: .75, pachycephalosaurus: .8 }[k] || .3);
-const a1 = V(), a2 = V();
+const a1 = V(), a2 = V(), a3 = V(), q0 = new THREE.Quaternion(), q1 = new THREE.Quaternion(), q2 = new THREE.Quaternion(), m0 = new THREE.Matrix4(), E = new THREE.Euler(), AX = V(1, 0, 0);

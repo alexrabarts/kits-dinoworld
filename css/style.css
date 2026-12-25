@@ -40,6 +40,7 @@ body:not(.playing) #pz{display:none}
 #boss{position:absolute;top:max(18px,env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);width:min(460px,44vw);text-shadow:0 1px 6px #241208}
 #boss .bar{height:20px;padding:4px}#boss i{background:var(--coral)}#boss.open i{background:var(--sun)}#boss.open #bh{color:var(--sun)}
 #energy{position:absolute;right:max(20px,env(safe-area-inset-right,0px));bottom:26px;width:150px;text-shadow:0 1px 6px #241208}#energy i{background:#8fdc5a;transition:none}
+#count{position:absolute;left:50%;top:max(92px,env(safe-area-inset-top,0px));margin-left:-90px;width:180px;text-align:center;font-size:84px;line-height:1;font-weight:900;color:var(--sun);-webkit-text-stroke:3px #241208;paint-order:stroke fill;font-variant-numeric:tabular-nums}#count.hot{color:var(--coral);font-size:112px}#count.go{animation:tick .35s ease-out}@keyframes tick{from{transform:scale(1.25)}}@media(prefers-reduced-motion:reduce){#count.go{animation:none}}.cine #count{opacity:0}
 #arrow{position:absolute;width:44px;height:44px;color:var(--sun);filter:drop-shadow(0 2px 5px #241208)}#arrow.danger{color:var(--coral)}
 #shout{position:absolute;inset:18% 16px auto;text-align:center;opacity:0;transition:opacity .3s}#shout.go{all:unset;position:absolute;inset:18% 16px auto;text-align:center;animation:in .45s cubic-bezier(.2,1.600,.4,1)}
 #big{display:block;font-size:clamp(38px,6.500vw,84px);line-height:1;text-shadow:0 4px 0 #8a3b12,0 8px 30px #241208;text-wrap:balance}#sub{font-size:22px;text-shadow:0 1px 8px #241208}

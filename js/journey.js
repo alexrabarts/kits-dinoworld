@@ -7,12 +7,13 @@ import { uw } from './water.js';
 import { box, glyph, stone, glow, column, techMat, hull, CY } from './alien.js';
 import { HUES } from './finale.js';
 import { ramp, FIRETEMPLE, VOLCANO, LAVA, PEAK, LAGOON, GATE, START, CITY, FIRE, TUNNELS, height, zone, tunnelAt, inside } from './map.js';
+import { Eruption } from './eruption.js';
 
 const TAU = Math.PI * 2, R = rng(907);
 export const T = { cave: 1, fire: 2, peak: 4, city: 8, pyramid: 16, heads: 32, wreck: 64, gate: 128, home: 256 }, ALL = 511, STONES = [T.fire, T.peak, T.pyramid, T.heads, T.wreck];
 const FOUND = { // what the game says at each star stone
   [T.fire]: ['A star stone!', 'The star people lived here long ago', 'Wow! A star stone! The star people lived here, long, long ago!'],
-  [T.peak]: ['Top of the volcano!', 'You found another star stone', 'You climbed the whole volcano! And you found a star stone! Listen! The volcano is rumbling!'],
+  [T.peak]: ['Star stone! Now run!', 'The volcano is waking up', 'You found a star stone! Oh no! The volcano is waking up! Run down to the water!'],
   [T.pyramid]: ['Pyramid star stone!', 'It was on top of a sunken pyramid', 'A star stone on top of a sunken pyramid! Who built a pyramid under the sea?'],
   [T.heads]: ['The heads were guarding it!', 'They have star people faces', 'The giant stone heads were guarding a star stone! They look like the star people!'],
   [T.wreck]: ['A crashed star ship!', 'So that is how they came here', 'A crashed star ship! So that is how the star people came to the island!'] };
@@ -60,7 +61,7 @@ export class Journey {
       this.hu = { t: { value: 0 }, k: { value: 0 }, px: g.fx.u.uPx }; const stars = points(s, shader({ uniforms: this.hu, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, vertexShader: POINTS, fragmentShader: 'varying vec3 c;varying float a;void main(){float r=length(gl_PointCoord*2.-1.);gl_FragColor=vec4(c*pow(max(0.,1.-r),2.)*1.7*a,1.);}' })); stars.frustumCulled = false; stars.renderOrder = 5;
       const e = new THREE.SphereGeometry(1, 30, 22), q = e.attributes.position; for (let i = 0; i < q.count; i++) { const h = q.getY(i); q.setXYZ(i, q.getX(i) * (1 - h * .18), h * 1.32, q.getZ(i) * (1 - h * .18)); } const holo = (g2, col) => new THREE.Mesh(g2, shader({ uniforms: this.hu, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, vertexShader: 'varying vec3 o,n,v;void main(){o=position;n=normalMatrix*normal;vec4 p=modelViewMatrix*vec4(position,1.);v=p.xyz;gl_Position=projectionMatrix*p;}', fragmentShader: `varying vec3 o,n,v;uniform float t,k;void main(){float f=pow(1.-abs(dot(normalize(n),normalize(v))),1.5),l=.6+.4*sin(o.y*46.-t*7.);gl_FragColor=vec4(vec3(${col})*(f+.12)*l*k,1.);}` }));
       this.egg = holo(e, '1.6,.9,2.'); this.egg.position.y = 0; this.egg.scale.setScalar(1.5); this.mini = holo(hull(), '.4,1.7,1.9'); this.mini.scale.setScalar(.34); this.show = new THREE.Group(); this.show.add(stars, this.egg, this.mini); this.show.position.copy(this.g1.p).add(V(0, 12.5, 0)); this.show.visible = false; scene.add(this.show); this.clock = 99; }
-    this.mark(); }
+    this.escape = new Eruption(scene, g); this.mark(); }
   star(c) { const l = [ball(.34, 0, 0, 0, c.map((v) => v * 2.4), 14)]; for (let i = 0; i < 5; i++) { const a = i / 5 * TAU + Math.PI / 2; l.push(cone(.3, 1, V(), V(Math.cos(a), Math.sin(a), 0), c.map((v) => v * 1.9), 5)); } for (const s of [-1, 1]) l.push(cone(.24, .6, V(), V(0, 0, s), c.map((v) => v * 1.9), 5)); return merge(l); }
   has(b) { return (this.g.trip & b) === b; }
   get left() { return STONES.filter((b) => !this.has(b)).length; }
@@ -69,12 +70,13 @@ export class Journey {
     for (const s of this.stones) s.m.visible = s.k.visible = !this.has(s.bit); this.gems.forEach((m, i) => { m.visible = this.has(STONES[i]); }); const open = this.has(T.gate); this.g1.d.visible = open; this.g2.o.visible = open; }
   near(p, wet) { let b = null, d = 1e9; for (const s of this.stones) if (!this.has(s.bit) && (s.y < 0) === wet) { const k = s.p.distanceTo(p); if (k < d) { d = k; b = s.p; } } return b; }
   add(bits, quiet) { // new steps, from this player or from a friend
-    const g = this.g, was = g.trip; g.trip = (was | bits) & ALL; const n = g.trip & ~was; if (!n) return; this.mark(); if (quiet) return; for (const s of this.stones) if (n & s.bit) { const [a, b, c] = FOUND[s.bit]; g.audio.shell(); g.audio.charge(); g.fx.burst(s.p, 60, { kind: 1, col: [1, .85, .4], size: 1.1, spd: 10 }); g.fx.ring(s.p, 9, [1.4, 1.1, .4], .9, false); g.gain(15); g.say(a, STONES.length - this.left < 5 ? `${b}. ${STONES.length - this.left} of 5` : `${b}. You have all 5!`, c, 4600); if (s.bit === T.peak) this.rumble = 4.5; }
+    const g = this.g, was = g.trip; g.trip = (was | bits) & ALL; const n = g.trip & ~was; if (!n) return; this.mark(); if (quiet) return; for (const s of this.stones) if (n & s.bit) { const [a, b, c] = FOUND[s.bit]; g.audio.shell(); g.audio.charge(); g.fx.burst(s.p, 60, { kind: 1, col: [1, .85, .4], size: 1.1, spd: 10 }); g.fx.ring(s.p, 9, [1.4, 1.1, .4], .9, false); g.gain(15); g.say(a, STONES.length - this.left < 5 ? `${b}. ${STONES.length - this.left} of 5` : `${b}. You have all 5!`, c, 4600); if (s.bit === T.peak) { this.rumble = 4.5; if (s.p.distanceTo(g.pos) < 40) this.escape.start(); } }
     if (n & T.gate) this.open(); }
   open() { const g = this.g; this.clock = 0; g.audio.win(); g.audio.charge(); g.fx.ring(V(this.g1.p.x, this.g1.p.y + 4.5, this.g1.p.z), 16, [.3, 1.5, 1.8], 1.6, false); g.shake(.4); g.gain(30); }
   hop() { const g = this.g, a = zone(g.pos.x, g.pos.z) === CITY ? this.g2 : this.g1, s = 9; /* far enough that the camera is in front of the gate, and that one press too many does not send you back */ g.fx.burst(g.mid, 40, { kind: 1, col: [.3, 1, 1.3], size: 1, spd: 9 }); g.pos.set(a.p.x + Math.sin(a.ry) * s, 0, a.p.z + Math.cos(a.ry) * s); g.pos.y = height(g.pos.x, g.pos.z); g.yaw = g.cyaw = a.ry; g.swim = g.air = false; g.vy = g.speed = g.pitch = 0; g.safe = 2.5; g.snap(); g.audio.charge(); g.audio.shell(); g.fx.ring(V(a.p.x, a.p.y + 4.5, a.p.z), 9, [.3, 1.5, 1.8], 1, false); g.flash?.(); return a === this.g2; }
   get door() { const g = this.g; if (g.mount || g.swim) return null; for (const q of [this.g1, this.g2]) if (Math.hypot(q.p.x - g.pos.x, q.p.z - g.pos.z) < 6 && Math.abs(g.pos.y - q.p.y) < 4 && (q === this.g1 || this.has(T.gate))) return q; return null; }
   update(dt, live) {
+    this.escape.update(dt, live);
     const g = this.g, t = g.time, p = g.cam.position; this.sw.t.value = t; this.sw.k.value += ((this.has(T.gate) ? 1 : 0) - this.sw.k.value) * damp(1.2, dt); for (const s of this.stones) if (s.m.visible) { s.m.rotation.y = t * 1.3; s.m.position.y = s.y + Math.sin(t * 2 + s.p.x) * .14; s.k.material.uniforms.t.value = t; const under = s.y < 0; s.k.visible = under === p.y < 0; } this.gems.forEach((m, i) => { m.rotation.z = Math.sin(t * 1.5 + i) * .3; });
     const was = this.clock; this.clock += dt; for (const [at, a, b, c] of TALE) if (was < at && this.clock >= at) g.say(a, b, c, 4200); const c = this.clock, k = smooth(1, 4, c) * smooth(22, 18, c); this.show.visible = k > .001; if (this.show.visible) { this.hu.t.value = t; this.hu.k.value = k; this.egg.rotation.y = t * .8; this.mini.position.set(Math.cos(t * .7) * 5.5, 1 + Math.sin(t) * .5, Math.sin(t * .7) * 5.5); this.mini.rotation.y = t; }
     if (this.rumble > 0) { this.rumble -= dt; g.shake(.35); if (Math.random() < dt * 22) { const a = Math.random() * TAU, r = Math.random() * 7; g.fx.burst(V(VOLCANO.x + Math.cos(a) * r, LAVA, VOLCANO.z + Math.sin(a) * r), 10, { kind: 1, col: [1, .42, .08], size: 2.2, spd: 9, up: 22, life: 1.9 }); } if (Math.random() < dt * 3) g.audio.boom(); }

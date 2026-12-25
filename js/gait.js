@@ -5,7 +5,7 @@ import { V, clamp, lerp, smooth, damp } from './geo.js';
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), frac = (x) => x - Math.floor(x);
 export class Gait {
   // legs: { x, z, walk, run }: the place under the hip, and where the leg is in the cycle for each pace. H is the height of the hip. All in the units of the model.
-  constructor(legs, H, o = {}) { this.o = { long: .92, ahead: [.6, .38], lift: [.09, .22], out: .06, push: [.85, .98], ...o }; this.H = H; this.ph = Math.random(); this.v = V(); this.at = V(); this.fresh = true; this.speed = this.pace = this.turn = 0; this.feet = legs.map((l) => ({ ...l, p: V(), yaw: 0, down: true, s: 1, up: 0, heel: 0, fx: 0, fz: 0, fy: 0, h0: 0, g: 0 })); }
+  constructor(legs, H, o = {}) { this.o = { long: .92, ahead: [.6, .38], lift: [.09, .22], out: .06, push: [.85, .98], ...o }; this.H = H; this.R = legs.reduce((a, l) => a + Math.hypot(l.x, l.z), 0) / legs.length; this.ph = Math.random(); this.v = V(); this.at = V(); this.fresh = true; this.speed = this.pace = this.turn = this.rate = 0; this.d = .64; this.feet = legs.map((l) => ({ ...l, p: V(), yaw: 0, down: true, s: 1, up: 0, heel: 0, fx: 0, fz: 0, fy: 0, h0: 0, g: 0 })); }
   reset() { this.fresh = true; }
   // Put the feet down where they are now, for example after a jump.
   land(pts) { pts.forEach((p, i) => { const f = this.feet[i]; f.p.copy(p); f.down = true; f.heel = 0; f.up = 0; f.s = 1; }); this.fresh = false; this.kept = true; }
@@ -13,20 +13,21 @@ export class Gait {
     const H = this.H * k, ahead = lerp(...this.o.ahead, this.pace), c = Math.cos(yaw), s = Math.sin(yaw), g = Math.sqrt(9.8 * H), o = this.o; if (dt <= 0) return;
     const dx = pos.x - this.at.x, dz = pos.z - this.at.z, jump = Math.hypot(dx, dz) > .6 + 45 * dt; this.at.copy(pos);
     if (this.fresh || (jump && !this.kept)) { this.fresh = false; this.v.set(0, 0, 0); this.speed = 0; for (const f of this.feet) { f.p.set(pos.x + (f.x * c + f.z * s) * k, 0, pos.z + (f.z * c - f.x * s) * k); f.p.y = f.g = ground(f.p.x, f.p.z); f.yaw = yaw + Math.sign(f.x) * o.out; f.down = true; f.up = f.heel = 0; f.s = 1; } this.last = yaw; return; }
-    this.kept = false; const a = damp(16, dt); if (!jump) { this.v.x += (dx / dt - this.v.x) * a; this.v.z += (dz / dt - this.v.z) * a; } const v = this.speed = Math.hypot(this.v.x, this.v.z), u = v / g, go = v > .045 * g, run = this.pace = smooth(.6, 1.7, u);
-    this.turn += (wrap(yaw - this.last) / dt - this.turn) * a; this.last = yaw;
+    this.kept = false; this.last ??= yaw; const a = damp(16, dt); if (!jump) { this.v.x += (dx / dt - this.v.x) * a; this.v.z += (dz / dt - this.v.z) * a; } this.turn += (wrap(yaw - this.last) / dt - this.turn) * a; this.last = yaw; this.speed = Math.hypot(this.v.x, this.v.z);
+    // The speed of the feet, so an animal that turns on the spot steps round.
+    const w = this.turn, v = Math.hypot(this.speed, w * this.R * k), u = v / g, go = v > .045 * g, run = this.pace = smooth(.6, 1.7, u);
     // d: how much of the cycle a foot is down. S: how far the body travels over it in that time.
     const d = lerp(.64, .29, run) - .1 * smooth(1.7, 4, u), S = Math.max(1e-4, Math.min(H * Math.min(o.long, (o.short ?? .33) + .5 * u), v * d * 4.4 * Math.sqrt(H / 9.8))), F = v * d / S; if (go) this.ph += F * dt; this.rate = F; const lx = this.v.x * c - this.v.z * s, lz = this.v.x * s + this.v.z * c, over = (1 - d) / Math.max(F, .01), up = this.feet.reduce((n, f) => n + !f.down, 0); let free = up;
     for (const f of this.feet) {
-      const p = frac(this.ph + lerp(f.walk, f.run, run)), hx = pos.x + (f.x * c + f.z * s) * k, hz = pos.z + (f.z * c - f.x * s) * k, ex = f.p.x - hx, ez = f.p.z - hz, want = yaw + Math.sign(f.x) * o.out;
+      const p = frac(this.ph + lerp(f.walk, f.run, run)), hx = pos.x + (f.x * c + f.z * s) * k, hz = pos.z + (f.z * c - f.x * s) * k, ex = f.p.x - hx, ez = f.p.z - hz, want = yaw + Math.sign(f.x) * o.out, vx = lx + w * f.z * k, vz = lz - w * f.x * k, vf = Math.hypot(vx, vz), Sf = Math.max(1e-4, S * vf / Math.max(v, 1e-4));
       if (f.down) {
         const far = Math.hypot(ex, ez), window = go && p >= d && p < d + (1 - d) * .6, twist = Math.abs(wrap(want - f.yaw));
         if (window || (go && far > S * .56 + H * .3) || (!go && free === 0 && (far > H * .09 || twist > .4)) || (go && twist > 1.1)) { f.down = false; free++; f.s = 0; f.fx = ex * c - ez * s; f.fz = ex * s + ez * c; f.fy = wrap(f.yaw - yaw); f.h0 = f.heel; f.gone = window ? 0 : 1; }
-        else { const r = v > .01 ? -(ex * this.v.x + ez * this.v.z) / v / (S * (1 - ahead)) : 0, w = go ? smooth(.25, 1, r) * lerp(...o.push, run) : 0; f.heel = f.heel < 0 && w === 0 ? f.heel * Math.exp(-dt * 20) : f.heel + (Math.max(w, 0) - f.heel) * damp(40, dt); }
+        else { const r = vf > .01 ? -((ex * c - ez * s) * vx + (ex * s + ez * c) * vz) / vf / (Sf * (1 - ahead)) : 0, w = go ? smooth(.25, 1, r) * lerp(...o.push, run) : 0; f.heel = f.heel < 0 && w === 0 ? f.heel * Math.exp(-dt * 20) : f.heel + (Math.max(w, 0) - f.heel) * damp(40, dt); }
       }
       if (!f.down) {
         const left = go ? (f.gone ? over * .7 * (1 - f.s) : p >= d ? (1 - p) / F : 0) : clamp(.24 * Math.sqrt(H / .5), .2, .5) * (1 - f.s); f.s = left <= dt ? 1 : f.s + (1 - f.s) * dt / left;
-        const q = f.s, T = go ? Math.min(over, .9 * H / Math.max(v, .1)) : 0, tx = go ? lx / v * S * ahead : 0, tz = go ? lz / v * S * ahead : 0, mx = -lx * T, mz = -lz * T, q2 = q * q, q3 = q2 * q, a0 = 2 * q3 - 3 * q2 + 1, b0 = q3 - 2 * q2 + q, a1 = 3 * q2 - 2 * q3, b1 = q3 - q2, X = a0 * f.fx + b0 * mx + a1 * tx + b1 * mx, Z = a0 * f.fz + b0 * mz + a1 * tz + b1 * mz;
+        const q = f.s, T = go ? Math.min(over, .9 * H / Math.max(v, .1)) : 0, tx = go ? vx / v * S * ahead : 0, tz = go ? vz / v * S * ahead : 0, mx = -vx * T, mz = -vz * T, q2 = q * q, q3 = q2 * q, a0 = 2 * q3 - 3 * q2 + 1, b0 = q3 - 2 * q2 + q, a1 = 3 * q2 - 2 * q3, b1 = q3 - q2, X = a0 * f.fx + b0 * mx + a1 * tx + b1 * mx, Z = a0 * f.fz + b0 * mz + a1 * tz + b1 * mz;
         f.p.x = hx + X * c + Z * s; f.p.z = hz + Z * c - X * s; f.g = ground(f.p.x, f.p.z); f.up = H * lerp(...o.lift, run) * (go ? 1 : .7) * Math.sin(Math.PI * q ** .85); f.p.y = f.g + f.up; f.yaw = yaw + lerp(f.fy, wrap(want - yaw), smooth(0, 1, q));
         const peak = go ? lerp(.55, 1.15, run) : .15, end = go ? lerp(-.26, .02, run) * clamp(u * 3) : 0; f.heel = q < .3 ? lerp(f.h0, peak, smooth(0, .3, q)) : lerp(peak, end, smooth(.3, .95, q));
         if (q >= 1) { f.down = true; f.up = 0; f.p.y = f.g; }
