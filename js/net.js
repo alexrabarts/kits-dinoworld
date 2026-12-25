@@ -61,6 +61,7 @@ export class Net {
     if (!d || typeof d !== 'object') return; const host = !this.guest, n = this.owner.length;
     if (d.t === 's') { if (!host && !this.g.night.nap) { const c = num(d.c, 0, 1e3); if (c !== null && Math.abs(c - this.g.night.t) > 1.5) this.g.night.set(c); } const id = host ? from : d.p; if (!int(id, MAX) || id === this.id) return; this.pose(id, d); if (host) this.tell({ t: 's', p: id, h: d.h, b: d.b, r: d.r, w: d.w }, from); }
     else if (d.t === 'p') { this.merging = true; try { this.onEvent.merge(d.d); } finally { this.merging = false; } if (host) this.tell({ t: 'p', d: this.onEvent.pack() }, from); }
+    else if (d.t === 'r') this.g.race.hear(d);
     else if (d.t === 'z') { const n = this.g.night; if (!n.nap && this.g.mode !== 'title') n.nap = .001; }
     else if (host && d.t === 'own' && int(d.i, n)) { const busy = this.riderOf(d.i), free = (busy < 0 || busy === from) && (this.owner[d.i] === 0 || this.owner[d.i] === from || d.r === 1); if (free) this.owner[d.i] = from; this.tell({ t: 'o', i: d.i, p: this.owner[d.i] }); }
     else if (host && d.t === 'free' && int(d.i, n) && this.owner[d.i] === from) { this.settle(d.i); this.tell({ t: 'o', i: d.i, p: 0 }); }

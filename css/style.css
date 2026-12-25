@@ -150,3 +150,5 @@ html,body{touch-action:none;-webkit-touch-callout:none;-webkit-tap-highlight-col
 @media(orientation:portrait){#wear{align-items:center;justify-content:flex-end}#wr{width:min(620px,94vw);max-height:52vh}}
 body:has(#wear:not([hidden])) nav{display:none}
 #wr,#wr-hat,#wr-col,#wr button{touch-action:pan-y}#wr-who,#wr-who button{touch-action:pan-x}#wr,#wr-who{scrollbar-width:none}
+/* where the friend is in a race */
+#bf{position:absolute;top:50%;width:20px;height:20px;margin-left:-10px;border-radius:50%;background:#ff5d47;border:3px solid #fff;transform:translateY(-50%);transition:left .3s;box-sizing:border-box}#boss .bar{position:relative}

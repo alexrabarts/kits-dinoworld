@@ -68,7 +68,7 @@ Open the camera and look for an animal. A photo gets one to three stars: get nea
 
 The star gate then works both ways. A second sea cave also joins the sunken city to the home sea, once a megalodon has broken the rocks in it. After the journey, flyers can go over the mountains. Lava hurts, but it always throws the player back out.
 
-There are three races: one on land, one in the sea and one in the sky. Ride an animal of the right kind to the start and go through the rings against the clock. The game keeps the best time and the stars for each race.
+There are three races: one on land, one in the sea and one in the sky. Ride an animal of the right kind to the start and go through the rings against the clock. The game keeps the best time and the stars for each race. With two players, **Race your friend** at the start asks the other player. **Join the race!** puts them on a free animal at the start, and the best time wins.
 
 **Things to wear** in the dino book opens the hats and the colours for the hero and the babies. Eggs and photos with three stars unlock more of them. A friend who plays along sees the clothes of the hero.
 
