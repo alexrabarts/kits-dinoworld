@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { loft, foil, merge, ball, cone, curve, tint, clamp, smooth, V } from './geo.js';
 import { uw } from './water.js';
+import { FADEP, FADE, fadeU } from './world.js';
 
 const H = curve([[0, .007], [.03, .028], [.08, .052], [.16, .083], [.28, .112], [.4, .12], [.55, .101], [.7, .067], [.85, .035], [.95, .022], [1, .016]]);
 const W = curve([[0, .007], [.03, .036], [.08, .064], [.16, .088], [.28, .104], [.4, .105], [.55, .085], [.7, .054], [.85, .032], [.93, .03], [1, .01]]);
@@ -16,10 +17,10 @@ const SWIM = `
 const SPARS = 'uniform float uSwim,uAmp,uBend;';
 
 export class Shark {
-  constructor(tone = {}) {
+  constructor(tone = {}, see = fadeU()) {
     const TOP = tone.top || TOP0, MID = tone.mid || MID0, BELLY = tone.belly || BELLY0;
     this.root = new THREE.Group(); this.body = new THREE.Group(); this.root.add(this.body);
-    this.u = { uSwim: { value: 0 }, uAmp: { value: 1 }, uBend: { value: 0 }, uGold: { value: 0 }, uHit: { value: 0 } };
+    this.u = { ...see, uSwim: { value: 0 }, uAmp: { value: 1 }, uBend: { value: 0 }, uGold: { value: 0 }, uHit: { value: 0 } };
     const inMouth = (t) => t > .075 && t < .25;
     const hull = loft(110, 56, (t) => ({ z: Z(t), y: CY(t), w: W(t), h: H(t) }),
       (p, t, a, cut) => {
@@ -50,9 +51,9 @@ export class Shark {
       ball(.0185, s * .0705, .026, .352, [.012, .013, .016], 16), ball(.0165, s * .0745, .0265, .354, [.004, .004, .008], 16),
       ball(.0045, s * .0885, .034, .3575, [3, 3, 3], 8), ball(.005, s * .034, -.002, .458, [.02, .03, .05], 8));
 
-    const fr = SPARS.replace('uSwim,uAmp,uBend', 'uGold,uHit') + '';
+    const fr = SPARS.replace('uSwim,uAmp,uBend', 'uGold,uHit') + FADEP;
     const opts = (emis = '') => ({ uniforms: this.u, vpars: SPARS, vert: SWIM, fpars: fr,
-      color: `
+      color: `${FADE}
         float skin=fbm(vObj.zy*vec2(60.,90.)+vObj.x*40.);
         diffuseColor.rgb*=.86+.3*skin;
         float up=smoothstep(.0,.06,vObj.y);
@@ -66,7 +67,7 @@ export class Shark {
         diffuseColor.rgb*=1.-.85*g;}`;
     const phys = () => new THREE.MeshPhysicalMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: .42, metalness: .05, clearcoat: .45, clearcoatRoughness: .3 });
     this.mat = uw(phys(), opts(gills));
-    const plain = uw(new THREE.MeshPhysicalMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: .16, clearcoat: 1 }), { uniforms: this.u, vpars: SPARS, vert: SWIM });
+    const plain = uw(new THREE.MeshPhysicalMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: .16, clearcoat: 1 }), { uniforms: this.u, vpars: SPARS, vert: SWIM, fpars: FADEP, color: FADE });
     const depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
     depth.onBeforeCompile = (s) => { Object.assign(s.uniforms, this.u);
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n' + SPARS).replace('#include <begin_vertex>', '#include <begin_vertex>\n' + SWIM); };

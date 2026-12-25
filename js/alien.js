@@ -35,19 +35,38 @@ export class Temple {
   }
   update(t, found) { this.device.visible = this.beam.visible = !found; this.device.rotation.y = t * 1.2; this.device.position.y = 2.15 + Math.sin(t * 2) * .1; this.beam.material.uniforms.t.value = t; }
 }
+// Metal plates for the ship. The rings, plates, rivets and windows come from the distance to the middle and the angle, so they need no texture map.
+export const PLATE = {
+  color: `float hr=length(vObj.xz)+.0001,hu=atan(vObj.z,vObj.x)/6.2831853+.5,lit=step(1.2,max(diffuseColor.g,diffuseColor.r)),top=step(.1,vObj.y),hx=length(dFdx(vObj))+length(dFdy(vObj));vec2 hd=vObj.xz/hr;
+    float rk=hr/.46+top*.5,ri=floor(rk),hn=floor(5.+ri*2.6),ak=hu*hn+fract(ri*.37)+top*.3,ai=mod(floor(ak),hn),er=min(fract(rk),1.-fract(rk))*.46,ea=min(fract(ak),1.-fract(ak))/hn*6.2831853*hr;
+    float id=fract(sin(ri*127.1+ai*311.7+top*74.7)*4375.85),ed=min(er,ea),seam=(1.-smoothstep(.008,.02+hx,ed))*clamp(.05/hx,0.,1.);
+    float wear=fbm(vObj.xz*5.+vObj.y*7.),soot=fbm(hd*13.+hr*.45)*smoothstep(1.2,5.,hr);
+    vec3 pl=diffuseColor.rgb*(.62+.62*id)*(.72+.55*wear);pl=mix(pl,vec3(.2,.36,.4)*(.6+.8*wear),step(.8,id)*.75);pl=mix(pl,vec3(.42,.27,.13)*(.6+.8*wear),step(.93,id)*.8);
+    float slat=step(.62,id)*step(id,.8)*step(.05,ed)*step(.5,fract(hr*16.))*clamp(.03/hx,0.,1.);pl*=1.-.55*slat;pl*=1.-.5*smoothstep(.42,.75,soot);
+    vec2 rv=vec2(fract(ak*6.)-.5,0.);rv.x*=6.2831853*hr/(hn*6.);rv.y=er-.055;float riv=(1.-smoothstep(.009,.016+hx,length(rv)))*clamp(.012/hx,0.,1.);pl=mix(pl,vec3(.7,.75,.8),riv*.7);
+    pl+=vec3(.2,.22,.24)*smoothstep(.05,.02,ed)*(1.-seam)*wear;pl*=1.-.88*seam;
+    float wa=hu*72.,wb=(hr-4.72)/.2,wi=fract(sin(floor(wa)*91.7+top*3.)*437.5),win=step(0.,wb)*step(wb,1.)*step(.22,fract(wa))*step(fract(wa),.78);pl=mix(pl,wi>.3?mix(vec3(2.3,1.7,.8),vec3(.5,2.,2.3),step(.75,wi)):vec3(.02,.03,.04),win);
+    diffuseColor.rgb=mix(pl,diffuseColor.rgb,lit);`,
+  normal: `if(lit<.5&&win<.5){float hs=smoothstep(.05,.0,ed)*clamp(.04/hx,0.,1.);vec2 ho=er<ea?hd*(fract(rk)<.5?-1.:1.):vec2(-hd.y,hd.x)*(fract(ak)<.5?-1.:1.);normal=bend(normal,vObj.xz,ho*hs*.55+(id-.5)*hd*.12);}roughnessFactor=mix(clamp(.24+.3*wear+.35*seam+.2*id,0.,1.),roughnessFactor,lit);`,
+};
 export function hull() { // the body of a mother ship
-  const l = [tint(new THREE.LatheGeometry([[0, -1.1], [1.2, -1.15], [1.5, -.85], [3.4, -.45], [5.4, 0], [5.5, .14], [3.6, .55], [2.1, .95], [1.9, 1]].map((p) => new THREE.Vector2(...p)), 96), (x, y, z) => { const k = .7 + .3 * (Math.cos(Math.atan2(z, x) * 32) > .2) - (Math.hypot(x, z) % .55 < .05 ? .3 : 0); return MT.map((v) => v * k); }), tint(new THREE.TorusGeometry(1.35, .1, 8, 60).rotateX(Math.PI / 2).translate(0, -1, 0), ...CY), tint(new THREE.TorusGeometry(3.4, .05, 8, 90).rotateX(Math.PI / 2).translate(0, -.46, 0), ...CY)];
+  const l = [tint(new THREE.LatheGeometry([[0, -1.1], [1.2, -1.15], [1.5, -.85], [3.4, -.45], [5.4, 0], [5.5, .14], [3.6, .55], [2.1, .95], [1.9, 1]].map((p) => new THREE.Vector2(...p)), 96), ...MT), tint(new THREE.TorusGeometry(1.35, .1, 8, 60).rotateX(Math.PI / 2).translate(0, -1, 0), ...CY), tint(new THREE.TorusGeometry(3.4, .05, 8, 90).rotateX(Math.PI / 2).translate(0, -.46, 0), ...CY)], DK = [.12, .14, .17];
   for (let i = 0; i < 30; i++) { const a = i / 30 * TAU; l.push(ball(.1, Math.cos(a) * 5.45, .06, Math.sin(a) * 5.45, i % 3 ? CY : [2.8, 1.6, .3], 8)); if (i % 3 === 0) l.push(rod(V(Math.cos(a) * 1.6, -.9, Math.sin(a) * 1.6), V(Math.cos(a) * 4.6, -.24, Math.sin(a) * 4.6), .09, .05, [.2, .23, .28], 6)); }
+  for (let i = 0; i < 6; i++) { const a = (i + .5) / 6 * TAU, x = Math.cos(a), z = Math.sin(a); // engines below, and housings and pipes above
+    l.push(tint(new THREE.CylinderGeometry(.5, .4, .42, 24, 1, true).translate(x * 2.5, -.82, z * 2.5), ...DK), tint(new THREE.TorusGeometry(.4, .06, 8, 28).rotateX(Math.PI / 2).translate(x * 2.5, -1.03, z * 2.5), .4, .43, .48), tint(new THREE.CircleGeometry(.36, 24).rotateX(Math.PI / 2).translate(x * 2.5, -.96, z * 2.5), .1, 1.9, 2.3));
+    l.push(tint(new THREE.BoxGeometry(.9, .22, .5).rotateZ(-.27).translate(3, .72, 0).rotateY(-a), .24, .27, .32), tint(new THREE.BoxGeometry(.4, .16, .7).rotateZ(-.27).translate(3.75, .56, 0).rotateY(-a), ...DK), rod(V(x * 2.2, .95, z * 2.2), V(x * 4.7, .33, z * 4.7), .05, .05, [.45, .3, .16], 8)); }
+  for (let i = 0; i < 4; i++) l.push(tint(new THREE.TorusGeometry(1.96, .035, 6, 40, Math.PI).rotateY(i / 4 * Math.PI).translate(0, .95, 0), .42, .46, .52)); l.push(tint(new THREE.TorusGeometry(1.98, .09, 8, 60).rotateX(Math.PI / 2).translate(0, .97, 0), .42, .46, .52)); // the frame of the dome
+  l.push(tint(new THREE.CircleGeometry(1.95, 48).rotateX(-Math.PI / 2).translate(0, .98, 0), .3, .33, .38), tint(new THREE.TorusGeometry(1.15, .04, 6, 48).rotateX(Math.PI / 2).translate(0, .99, 0), ...CY), tint(new THREE.CylinderGeometry(.34, .62, .5, 28).translate(0, 1.23, 0), ...DK), tint(new THREE.TorusGeometry(.35, .035, 6, 36).rotateX(Math.PI / 2).translate(0, 1.47, 0), ...CY)); for (let i = 0; i < 5; i++) { const a = (i - 2) * .5; l.push(tint(new THREE.BoxGeometry(.62, .24, .26).rotateX(-.35).translate(0, 1.08, 1.6).rotateY(a), .2, .23, .28), tint(new THREE.BoxGeometry(.48, .02, .16).rotateX(.5).translate(0, 1.23, 1.55).rotateY(a), ...(i % 2 ? [2.2, 1.4, .3] : [.1, 1.7, 2.1]))); } // the deck and its controls
   return merge(l);
 }
 export class MotherShip {
   constructor(scene) {
-    this.root = new THREE.Group(); this.root.scale.setScalar(5.5); this.root.visible = false; scene.add(this.root); const spin = this.spin = new THREE.Group(); this.root.add(spin); spin.add(new THREE.Mesh(hull(), uw(new THREE.MeshStandardMaterial({ vertexColors: true, metalness: .6, roughness: .32 }), glow())), new THREE.Mesh(new THREE.SphereGeometry(1.95, 36, 18, 0, TAU, 0, Math.PI / 2).translate(0, .95, 0), new THREE.MeshPhysicalMaterial({ color: 0x7dffd8, emissive: 0x18c9a4, transparent: true, opacity: .2, roughness: .05, depthWrite: false })));
+    this.root = new THREE.Group(); this.root.scale.setScalar(5.5); this.root.visible = false; scene.add(this.root); const spin = this.spin = new THREE.Group(); this.root.add(spin); spin.add(new THREE.Mesh(hull(), uw(new THREE.MeshStandardMaterial({ vertexColors: true, metalness: .6, roughness: .32 }), { ...PLATE, ...glow() })), new THREE.Mesh(new THREE.SphereGeometry(1.95, 36, 18, 0, TAU, 0, Math.PI / 2).translate(0, .95, 0), new THREE.MeshPhysicalMaterial({ color: 0x7dffd8, emissive: 0x0a4a3e, transparent: true, opacity: .08, roughness: .05, depthWrite: false })));
     this.pos = this.root.position; this.in = 0; this.home = V(6, 78, -40); this.mode = 'sky'; this.pad = V(); this.beam = column(1, 1, 1.7, .5, .5); this.beam.renderOrder = 4; this.beam.visible = false; scene.add(this.beam);
     // The rest lets a player ride it like an animal.
     Object.assign(this, { o: { name: 'mother ship', kind: 'air', len: 13, ride: [2.6, 0], run: 38, roar: .4, neck: null }, k: 1, rad: 4, yaw: 0, pitch: 0, roll: 0, speed: 0, dizzy: 0, happy: 0, friend: true, dir: V(0, 0, 1), muzzle: [V(-3.6, -.1, 4), V(3.6, -.1, 4)] }); }
   arm() {} set() {}
-  seat(out) { return out.copy(this.pos).add(V(0, 1.75, 0)); }
+  seat(out) { return out.copy(this.pos).add(V(0, 2.42, 0)); }
   come(p, world) { this.pad.copy(p); this.base = Math.max(world.height(p.x, p.z), -.2); if (this.mode === 'sky' && !this.in) this.pos.set(p.x + 50, 120, p.z - 90); this.mode = 'park'; }
   move(dt, g) { const f = g.world.over(this.pos.x, this.pos.z, 999); this.dir.set(Math.sin(this.yaw) * Math.cos(this.pitch), Math.sin(this.pitch), Math.cos(this.yaw) * Math.cos(this.pitch)); this.pos.addScaledVector(this.dir, this.speed * dt); this.pos.x = Math.min(370, Math.max(-165, this.pos.x)); this.pos.z = Math.min(160, Math.max(-465, this.pos.z)); this.pos.y += (Math.min(140, Math.max(this.pos.y, Math.max(f, 0) + 9)) - this.pos.y) * Math.min(1, dt * 6); }
   pose() { this.root.rotation.set(-this.pitch * .5, this.yaw, this.roll * .9, 'YXZ'); }

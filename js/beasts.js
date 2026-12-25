@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { tube, skinAt, foil, merge, ball, cone, rod, tint, clamp, lerp, smooth, damp, V, fbm } from './geo.js';
 import { uw } from './water.js';
 import { Shark } from './shark.js';
-import { REX, MEG, CAVE } from './world.js';
+import { REX, MEG, CAVE, FADEP, FADE, fadeU } from './world.js';
 import { uphill, pen } from './map.js';
 import { model } from './model.js';
 import { Gait, bend } from './gait.js';
@@ -108,7 +108,7 @@ SPECIES[BABY] = { name: 'Kitosaurus', kind: 'air', all: 1, fact: 'Nobody has eve
   neck: { at: [1.5, 1.05], keys: [[0, 0, .38, .46], [.35, .5, .29, .34], [.55, .95, .4, .42], [.95, 1.02, .42, .4], [1.35, .88, .27, .26], [1.62, .82, .06, .07]] }, eye: [.35, 1.12, .98, .12], wings: 1, wingAt: [.42, 1.85, .35], wingK: .62, wingC: [[.95, .45, .7], [1, .75, .35], [.16, .3, .75]],
   legs: both((s) => [{ x: s * .42, z: -.75, H: 1.25, L: [.5, .5], A: [-.25, .38], r: [.36, .2, .16], fh: .12, toes: 3, foot: .24 }, { x: s * .4, z: .85, H: 1.2, L: [.5, .5], A: [.22, -.3], r: [.28, .17, .14], fh: .12, toes: 3, foot: .22 }]),
   extra: (N, pt, B, o) => { const g = [1.3, .85, .2]; N.push(...both((s) => horn([[s * .2, 1.32, .72], [s * .3, 1.62, .62], [s * .3, 1.86, .42]], .085, g)), foil([0, 1.35, .95], [0, 1.2, .45], [0, 1.85, .5], [0, 1.6, .15], .03, [1, 0, 0], [.95, .28, .55], [1, .8, .3], .3)); for (let i = 0; i < 9; i++) { const q = skinAt(o.body, .5 - i * .42, Math.PI / 2); if (i !== 1 && i !== 2) B.push(cone(.1 * (1.2 - i * .09), .34 * (1.2 - i * .08), q.add(V(0, -.04, 0)), V(0, 1, -.5), i % 2 ? g : [.95, .28, .55], 6)); } B.push(tint(new THREE.OctahedronGeometry(.24, 0).scale(.45, 1, 1.5).translate(0, 1.07, -3.5), 1, .75, .3)); } };
-const FP = 'uniform float uHappy,uHit,uS;';
+const FP = FADEP + 'uniform float uHappy,uHit,uS;';
 const cache = {};
 // Parts that JS makes (eyes, horns, teeth, sails) join the skin from Blender. pick(x, y, z) names the bone that carries a point.
 function join(skin, parts) {
@@ -144,13 +144,13 @@ function models(key) {
 export class Beast {
   constructor(scene, key, pos, i = 0) {
     const o = this.o = SPECIES[key]; this.key = key; this.k = o.k || 1; this.root = new THREE.Group(); this.root.scale.setScalar(this.k); scene.add(this.root); this.scene = scene; this.pos = pos.clone(); this.homeP = pos.clone(); this.yaw = i * 2.1; this.pitch = 0; this.roll = 0; this.speed = 0; this.ph = i * 1.7; this.friend = false; this.fed = 0; this.need = o.feeds; this.state = 'roam'; this.t = 0; this.turn = i * 3; this.to = pos.clone(); this.dir = V(0, 0, 1); this.mouth = V(); this.happy = 0; this.open = 0; this.look = 0; this.rad = o.rad * (o.shark ? 1 : this.k); this.sleep = 0; this.lift = 0;
-    this.u = { uHappy: { value: 0 }, uHit: { value: 0 }, uS: { value: 3.4 / Math.max(.25, this.rad) } };
-    if (o.shark) { this.sh = new Shark(o.shark); this.sh.root.scale.set(o.len * (o.wide || 1), o.len * (o.wide ? 1.12 : 1), o.len); this.root.add(this.sh.root); }
+    this.u = { ...(this.see = fadeU()), uHappy: { value: 0 }, uHit: { value: 0 }, uS: { value: 3.4 / Math.max(.25, this.rad) } };
+    if (o.shark) { this.sh = new Shark(o.shark, this.see); this.sh.root.scale.set(o.len * (o.wide || 1), o.len * (o.wide ? 1.12 : 1), o.len); this.root.add(this.sh.root); }
     else {
       const m = models(key), sea = o.kind === 'sea';
       const mat = () => uw(new THREE.MeshPhysicalMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: sea ? .38 : .66, clearcoat: sea ? .4 : 0, clearcoatRoughness: .35 }), { uniforms: this.u, fpars: FP,
         // Scales soften, then fade to their average, before the gaps between them are thinner than a pixel.
-        color: 'vec2 sq=vec2(vObj.z+vObj.x*.6,vObj.y+vObj.x*.5)*uS*3.;vec2 su=sq/12.;vec4 sc=tA(5.,su),sn=tN(5.,su);diffuseColor.rgb*=(.38+1.05*sc.r)*mix(.8,1.04,sn.z);',
+        color: FADE + 'vec2 sq=vec2(vObj.z+vObj.x*.6,vObj.y+vObj.x*.5)*uS*3.;vec2 su=sq/12.;vec4 sc=tA(5.,su),sn=tN(5.,su);diffuseColor.rgb*=(.38+1.05*sc.r)*mix(.8,1.04,sn.z);',
         normal: 'normal=bend(normal,su,sn.xy*.8);',
         emis: 'if(uHappy+uHit>.01){float rm=pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),2.2);totalEmissiveRadiance+=vec3(1.,.62,.18)*uHappy*(.02+rm*.9)+vec3(1.,.3,.03)*uHit*(.04+rm*.9)*(1.+.6*sin(uTime*9.));}' /* light on the outline only, so the skin keeps its pattern */ });
       const M = mat(), add = (g, p) => { const x = new THREE.Mesh(g, M); x.castShadow = x.receiveShadow = true; p.add(x); return x; };
@@ -167,13 +167,15 @@ export class Beast {
   get top() { return this.o.shark ? this.o.len * .27 : (this.o.neck.at[0] + Math.max(...this.o.neck.keys.map((k) => k[1] + k[3]))) * this.k; }
   get head() { return this.mouth; }
   dist(p) { a1.copy(p).sub(this.pos); if (this.o.kind === 'land') a1.y = Math.max(0, Math.abs(a1.y) - this.top); const L = this.o.len * .3, k = clamp(a1.dot(this.dir), -L, L); return a1.addScaledVector(this.dir, -k).length() - this.rad; }
+  // Is a point inside the body? Used to keep the camera out.
+  holds(p, m, l = .28) { const L = this.o.len * this.k * l; a1.copy(p).sub(this.pos); if (this.o.kind === 'land') a1.y = Math.max(0, a1.y - this.o.ride[0] * this.k); return a1.addScaledVector(this.dir, -clamp(a1.dot(this.dir), -L, L)).length() < this.rad + m; }
   set(s) { this.state = s; this.t = 0; }
   // Straps two laser cannons to the back, once the alien ship is found.
   arm() {
     if (this.guns) return; const [y, z] = this.o.ride, r = this.o.shark ? this.o.len * .11 * (this.o.wide || 1) : (this.o.body ? Math.abs(skinAt(this.o.body, z, 0).x) : .4) , s = Math.max(.12, Math.min(.42, r * .32)), l = [], M = [.2, .24, .3], C = [.05, 2.2, 2.6];
     for (const k of [-1, 1]) { const x = k * (r * .8 + s * .5), yy = y - s * .5; l.push(rod(V(x, yy, z - s * 1.8), V(x, yy, z + s * 1.6), s * .62, s * .5, M, 14), rod(V(x, yy, z + s * 1.6), V(x, yy, z + s * 3.6), s * .22, s * .2, [.5, .54, .6], 12), ball(s * .3, x, yy, z + s * 3.6, C, 12)); for (let i = 0; i < 3; i++) l.push(tint(new THREE.TorusGeometry(s * .62, s * .09, 8, 22).translate(x, yy, z - s * (1.3 - i * .9)), ...C)); }
     for (let i = 0; i < 9; i++) { const f = (j) => { const a = lerp(-.25, Math.PI + .25, j / 9), h = this.o.shark ? this.o.len * .118 : 0, q = this.o.shark ? V(Math.cos(a) * r, Math.sin(a) * h * (this.o.wide ? 1.12 : 1), z) : skinAt(this.o.body, z, a); return q.multiply(V(1.04, 1, 1)).add(V(0, .03 * this.o.len * .1, 0)); }; l.push(rod(f(i), f(i + 1), s * .16, s * .16, [.24, .12, .06], 6)); }
-    this.guns = new THREE.Mesh(merge(l), uw(new THREE.MeshStandardMaterial({ vertexColors: true, metalness: .5, roughness: .3 }), { emis: 'totalEmissiveRadiance+=max(diffuseColor.rgb-1.,0.)*1.5;' })); this.guns.castShadow = true; (this.bod || this.root).add(this.guns); this.muzzle = [-1, 1].map((k) => V(k * (r * .8 + s * .5), y - s * .5, z + s * 3.8));
+    this.guns = new THREE.Mesh(merge(l), uw(new THREE.MeshStandardMaterial({ vertexColors: true, metalness: .5, roughness: .3 }), { uniforms: this.see, fpars: FADEP, color: FADE, emis: 'totalEmissiveRadiance+=max(diffuseColor.rgb-1.,0.)*1.5;' })); this.guns.castShadow = true; (this.bod || this.root).add(this.guns); this.muzzle = [-1, 1].map((k) => V(k * (r * .8 + s * .5), y - s * .5, z + s * 3.8));
   }
   // Move toward a point. Returns the distance left.
   steer(p, sp, rate, dt, world) {

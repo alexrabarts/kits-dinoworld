@@ -34,6 +34,7 @@ const CLEAR = [[REX.x, REX.z, 17], [TEMPLE.x, TEMPLE.z, 13], [CAVE.x, CAVE.z, 12
 // Plants that stand between the camera and the hero fade out in fine dots, so that the hero is always in view.
 export const SEE = { uSee: { value: new THREE.Vector3() }, uSeeR: { value: 0 } };
 export const SEEP = 'uniform vec3 uSee;uniform float uSeeR;', CLEARVIEW = '{vec3 sa=uSee-cameraPosition,sb=wPos-cameraPosition;float st=dot(sb,sa)/max(dot(sa,sa),.01),sd=length(sb-sa*st);if(st<.9&&smoothstep(uSeeR*.86,uSeeR,sd)<fract(52.98*fract(dot(gl_FragCoord.xy,vec2(.0671,.00584)))))discard;}';
+export const FADEP = 'uniform float uFade;', FADE = 'if(fract(52.98*fract(dot(gl_FragCoord.xy,vec2(.0671,.00584))))<uFade)discard;', fadeU = () => ({ uFade: { value: 0 } }); // a whole animal fades: a hole in it would show that it is hollow
 const nearCave = (x, z, r) => Math.hypot(x - CAVE.x, z - CAVE.z) < r || TUNNELS.some((t) => !t.far(x, z, 20) && t.near(x, z) < t.get(3) + r - 9); // keep plants and rocks out of caves
 export class World {
   constructor(scene, leaf) {

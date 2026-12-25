@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { V, merge, tint, ball, rod, cone, blob, tube, foil, fbm, clamp, damp, lerp, smooth } from './geo.js';
 import { uw } from './water.js';
 import { Gait, plant } from './gait.js';
-import { START } from './world.js';
+import { START, FADEP, FADE, fadeU } from './world.js';
 import { uphill } from './map.js';
 
 const TAU = Math.PI * 2, wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), t1 = V(), t2 = V(), t3 = V();
@@ -12,8 +12,8 @@ const box = (w, h, d, x, y, z, c, rx = 0) => tint(new THREE.BoxGeometry(w, h, d)
 const cyl = (r, L, x, y, z, c, r2 = r) => tint(new THREE.CylinderGeometry(r, r2, L, 22).rotateZ(Math.PI / 2).translate(x, y, z), ...c);
 const hoop = (r, w, x, y, z, c) => tint(new THREE.TorusGeometry(r, w, 8, 30).translate(x, y, z), ...c);
 const STEEL = [.34, .38, .45], DARK = [.1, .11, .14], RED = [.62, .06, .04], YEL = [.85, .55, .06], LAMP = [3, .35, .1], BLUE = [.2, 2, 2.6];
-const metal = () => uw(new THREE.MeshStandardMaterial({ vertexColors: true, metalness: .55, roughness: .34 }), {
-  color: 'float gr=fbm(vObj.xy*2.3+vObj.z*1.9);diffuseColor.rgb*=.72+.5*gr;', emis: 'totalEmissiveRadiance+=max(vColor.rgb-1.,0.)*(1.1+.5*sin(uTime*6.));' });
+const metal = (see = fadeU()) => uw(new THREE.MeshStandardMaterial({ vertexColors: true, metalness: .55, roughness: .34 }), {
+  uniforms: see, fpars: FADEP, color: FADE + 'float gr=fbm(vObj.xy*2.3+vObj.z*1.9);diffuseColor.rgb*=.72+.5*gr;', emis: 'totalEmissiveRadiance+=max(vColor.rgb-1.,0.)*(1.1+.5*sin(uTime*6.));' });
 const lampMat = (r, g, b) => new THREE.MeshBasicMaterial({ color: new THREE.Color(r, g, b) });
 const add = (g, m, p) => { const o = new THREE.Mesh(g, m); o.castShadow = true; p.add(o); return o; };
 const joint = (p, x, y, z) => { const o = new THREE.Group(); o.position.set(x, y, z); p.add(o); return o; };
@@ -23,7 +23,7 @@ export const HITS = 36; // 12 for the two cannons, 12 for the chest, 12 for the 
 const PART = ['Zap the cannons!', 'Zap its chest!', 'Zap its head!'];
 export class RoboRex {
   constructor(scene, g) {
-    this.g = g; const M = metal(), R = this.root = new THREE.Group(), B = this.bod = joint(R, 0, 4.7, 0); R.visible = false; scene.add(R); this.eyeM = lampMat(5, .3, .1); this.coreM = lampMat(4, .8, .1);
+    this.g = g; const M = metal(this.see = fadeU()), R = this.root = new THREE.Group(), B = this.bod = joint(R, 0, 4.7, 0); R.visible = false; scene.add(R); this.eyeM = lampMat(5, .3, .1); this.coreM = lampMat(4, .8, .1);
     const T = [tint(new THREE.SphereGeometry(1, 30, 20).scale(1.75, 1.7, 2.7), ...STEEL), hoop(1.72, .16, 0, 0, .5, RED), hoop(1.6, .14, 0, 0, -1.1, RED), cyl(1.05, 4, 0, -.35, -.2, DARK), tint(new THREE.SphereGeometry(1, 26, 18).scale(1.4, 1.35, 1.5).translate(0, .75, 2.2), ...RED)];
     for (let i = 0; i < 6; i++) T.push(cone(.34, 1.05 - Math.abs(i - 2) * .12, V(0, 1.5 - Math.abs(i - 2) * .1, 1.5 - i * .75), V(0, 1, -.35), i % 2 ? YEL : DARK, 4)); for (let i = 0; i < 14; i++) for (const s of [-1, 1]) { const a = i / 13 * 2.4 - 1.2; T.push(ball(.09, s * 1.77 * Math.cos(a * .55), .3 + Math.sin(a) * .5, a * 1.5, YEL, 8)); }
     T.push(box(1.3, .5, 1.3, 0, 1.75, -.2, DARK), box(1, .4, .18, 0, 2.1, -.95, RED)); add(merge(T), M, B); this.core = add(new THREE.SphereGeometry(.62, 24, 18).translate(0, .5, 3.42), this.coreM, B); add(merge([hoop(.72, .17, 0, .5, 3.6, DARK), hoop(.95, .12, 0, .5, 3.5, YEL)]), M, B);
@@ -68,6 +68,7 @@ export class RoboRex {
     this.neck.rotation.set(down * .5 + (diz ? Math.sin(this.t * 6) * .15 : 0) + Math.sin(this.t * 1.3) * .03, clamp(this.lookY || 0, -.7, .7) + (diz ? Math.sin(this.t * 4) * .4 : 0), 0); this.jaw.rotation.x = this.open * .55; this.tail.forEach((q, i) => { q.rotation.y = Math.sin(this.t * 1.6 - i * .6) * .12; q.rotation.x = -.05 - down * .05; }); this.arms.forEach((a, i) => { a.rotation.x = Math.sin(this.t * 3 + i) * .2; }); this.open += ((this.want || 0) - this.open) * damp(9, dt);
     this.core.visible = this.phase > 0 || this.friend; if (!this.friend) { this.guns[0].visible = this.hits < 6; this.guns[1].visible = this.hits < 12; if (this.hits === 6 && !this.g1) { this.g1 = true; this.boom(this.guns[0]); this.g.audio.boom(); } if (this.hits < 6) this.g1 = false; } this.flash = (this.flash || 0) - dt; const k = this.flash > 0 ? 1.12 : 1; (this.phase === 1 ? this.core : this.phase === 2 ? this.hd : this.guns[this.hits < 6 ? 0 : 1]).scale.setScalar(k); if (this.phase !== 2 || this.friend) this.hd.scale.setScalar(1); if (this.phase !== 1) this.core.scale.setScalar(1);
   }
+  holds(p, m) { return p.y < this.pos.y + 9 && Math.hypot(p.x - this.pos.x, p.z - this.pos.z) < 3 + m; }
   stomp() { const g = this.g; g.audio.boom(); t1.set(this.pos.x, this.pos.y + .3, this.pos.z); g.fx.ring(t1, 15, [1.7, .7, .2], .8); g.fx.burst(t1, 40, { kind: 2, col: [.75, .62, .42], size: 2.2, spd: 11, life: 1 }); const d = this.dist(g.pos); if (d < 45) g.shake(.6); if (d < 11 && g.pos.y < this.pos.y + 3 && !g.air) g.hurt(this.pos); }
   spit() { const g = this.g; this.hd.updateWorldMatrix(true, false); this.hd.localToWorld(t1.set(0, 0, 2.4)); const b = this.balls.find((q) => !q.on); if (!b) return; b.p.copy(t1); b.v.copy(g.mid).addScaledVector(t2.set(Math.sin(g.yaw), 0, Math.cos(g.yaw)), g.speed * .35).sub(t1).normalize().multiplyScalar(15); b.on = b.m.visible = true; b.t = 5; g.audio.tone(260, 90, .3, .2, 'sawtooth'); }
   update(dt, ok) { // ok: the game is in play and nothing else is going on
