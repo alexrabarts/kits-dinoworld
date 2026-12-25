@@ -2,6 +2,7 @@
 // how much of the view ray is air and how much is water, so the shoreline needs no special case.
 // The sea surface is y = 0.
 import * as THREE from 'three';
+import { FLAT, GPU, shader, target } from './gfx.js';
 import { TEXLIB } from './textures.js';
 import { MAPUV } from './map.js';
 
@@ -68,6 +69,7 @@ vec3 waterFog(vec3 col,vec3 wp){
 float caustic(vec3 wp,float lod){vec2 uv=(wp.xz-uSun.xz/uSun.y*wp.y)*.05;return textureLod(uCaus,uv,lod).r;}`;
 
 export function uw(mat, o = {}) {
+  if (GPU) return GPU.lit(mat, o);
   mat.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, U, o.uniforms || {});
     s.vertexShader = s.vertexShader
@@ -94,19 +96,20 @@ export function uw(mat, o = {}) {
   mat.customProgramCacheKey = () => key;
   return mat;
 }
+if (GPU) GPU.setup(U, WATER + NOISE + TEXLIB);
 export class Caustics {
   constructor(size = 512) {
-    this.rt = new THREE.WebGLRenderTarget(size, size, { wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, depthBuffer: false });
+    this.rt = target(size, size, { wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, depthBuffer: false });
     this.rt.texture.anisotropy = 4; U.uCaus.value = this.rt.texture;
-    this.mat = new THREE.ShaderMaterial({ uniforms: { uTime: U.uTime }, depthTest: false,
-      vertexShader: 'varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}',
+    this.mat = shader({ uniforms: { uTime: U.uTime }, depthTest: false,
+      side: THREE.DoubleSide, vertexShader: FLAT,
       fragmentShader: `varying vec2 vUv;uniform float uTime;
       void main(){float t0=uTime*.55+23.;vec2 p=mod(vUv*6.2831853,6.2831853)-250.;vec2 i=p;float c=1.;
         for(int n=0;n<5;n++){float t=t0*(1.-3.5/float(n+1));
           i=p+vec2(cos(t-i.x)+sin(t+i.y),sin(t-i.y)+cos(t+i.x));
           c+=1./length(vec2(p.x/(sin(i.x+t)/.005),p.y/(cos(i.y+t)/.005)));}
         c/=5.;c=1.17-pow(c,1.4);gl_FragColor=vec4(vec3(clamp(pow(abs(c),8.),0.,1.)),1.);}` });
-    this.scene = new THREE.Scene(); this.cam = new THREE.Camera();
+    this.scene = new THREE.Scene(); this.cam = new THREE.OrthographicCamera();
     const q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.mat); q.frustumCulled = false; this.scene.add(q);
   }
   render(r) { r.setRenderTarget(this.rt); r.render(this.scene, this.cam); }
@@ -114,7 +117,7 @@ export class Caustics {
 const VW = 'varying vec3 vW;void main(){vW=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.);}';
 const WAVE = 'float wave(vec2 p){return fbm(p*.11+uTime*.13)*2.4+fbm(p*.3-uTime*.2)*.9+vn(p*1.1+uTime*.5)*.16;}';
 export function makeSurface(scene) {
-  const sky = new THREE.Mesh(new THREE.SphereGeometry(700, 40, 24), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, uniforms: U, vertexShader: VW,
+  const sky = new THREE.Mesh(new THREE.SphereGeometry(700, 40, 24), shader({ side: THREE.BackSide, depthWrite: false, uniforms: U, vertexShader: VW,
     fragmentShader: `${WATER}${NOISE}varying vec3 vW;void main(){vec3 d=normalize(vW-cameraPosition);
       if(cameraPosition.y<0.){gl_FragColor=vec4(waterCol(d,cameraPosition.y),1.);return;}
       vec3 c=skyCol(d);float s=max(dot(d,uSun),0.);
@@ -124,14 +127,14 @@ export function makeSurface(scene) {
   sky.renderOrder = -10; sky.frustumCulled = false;
   const plane = () => new THREE.PlaneGeometry(1300, 1300).rotateX(-Math.PI / 2);
   // From below: a Snell window, with total reflection outside it.
-  const below = new THREE.Mesh(plane(), new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: U, vertexShader: VW, fragmentShader: `${WATER}${NOISE}varying vec3 vW;${WAVE}
+  const below = new THREE.Mesh(plane(), shader({ side: THREE.DoubleSide, uniforms: U, vertexShader: VW, fragmentShader: `${WATER}${NOISE}varying vec3 vW;${WAVE}
     void main(){vec2 p=vW.xz;float e=.25,h=wave(p);vec3 n=normalize(vec3((wave(p+vec2(e,0))-h)/e*.8,-1.,(wave(p+vec2(0,e))-h)/e*.8));
       vec3 v=normalize(vW-cameraPosition);float nd=abs(dot(n,v)),win=smoothstep(.6,.78,nd);
       vec3 sky=mix(vec3(.35,.8,.95),vec3(.9,1.,1.),smoothstep(.3,1.,nd))*uLight*2.1;float sun=pow(max(dot(normalize(v+n*-.35),uSun),0.),90.);
       vec3 col=mix(waterCol(reflect(v,n),-10.)*1.15,sky,win)+vec3(1.,.96,.82)*sun*7.+uLight*pow(caustic(vec3(p.x,0.,p.y),1.),1.5)*.5;
       gl_FragColor=vec4(waterFog(col,vW-vec3(0.,.001,0.)),1.);}` }));
   // From above: sky reflection by Fresnel over the real sea bed, and foam where the bed is shallow.
-  const above = new THREE.Mesh(plane(), new THREE.ShaderMaterial({ uniforms: U, transparent: true, depthWrite: true, premultipliedAlpha: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, vertexShader: VW,
+  const above = new THREE.Mesh(plane(), shader({ uniforms: U, transparent: true, depthWrite: true, premultipliedAlpha: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, vertexShader: VW,
     fragmentShader: `${WATER}${NOISE}${MAPUV}uniform sampler2D uH;uniform sampler2DArray uTN;varying vec3 vW;${WAVE}
     void main(){vec2 p=vW.xz;vec3 v=vW-cameraPosition;float D=length(v);v/=D;float e=.12+D*.004,h=wave(p),k=.42/(1.+D*.012);
       vec3 n=normalize(vec3(-(wave(p+vec2(e,0))-h)/e*k,1.,-(wave(p+vec2(0,e))-h)/e*k));

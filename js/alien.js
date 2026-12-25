@@ -1,12 +1,13 @@
 // The alien story: a device in a temple ruin, the mother ship, the hidden technology, lasers and space rocks.
 import * as THREE from 'three';
+import { shader } from './gfx.js';
 import { V, merge, tint, ball, rod, blob, fbm, noise, lerp, rng } from './geo.js';
 import { uw } from './water.js';
 import { TEMPLE } from './world.js';
 
 export const CY = [.05, 2.4, 2.9], MT = [.34, .38, .44], TAU = Math.PI * 2, R = rng(41);
 export const glow = (k = 1) => ({ emis: `totalEmissiveRadiance+=max(diffuseColor.rgb-.9,0.)*(1.1+.7*sin(uTime*3.+vObj.x*2.))*${k.toFixed(1)};` });
-export const column = (h, r0, r1, pow, amp) => new THREE.Mesh(new THREE.CylinderGeometry(r1, r0, h, 28, 1, true).translate(0, h / 2, 0), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { t: { value: 0 } }, vertexShader: 'varying vec2 u;varying float d;void main(){u=uv;vec4 p=modelViewMatrix*vec4(position,1.);d=-p.z;gl_Position=projectionMatrix*p;}', fragmentShader: `varying vec2 u;varying float d;uniform float t;void main(){float a=(pow(1.-u.y,${pow.toFixed(1)})*.7+.3)*(.65+.35*sin(u.y*70.+t*6.))*${amp.toFixed(2)}*smoothstep(1.5,8.,d);gl_FragColor=vec4(vec3(.1,1.,.85)*a,1.);}` }));
+export const column = (h, r0, r1, pow, amp) => new THREE.Mesh(new THREE.CylinderGeometry(r1, r0, h, 28, 1, true).translate(0, h / 2, 0), shader({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { t: { value: 0 } }, vertexShader: 'varying vec2 u;varying float d;void main(){u=uv;vec4 p=modelViewMatrix*vec4(position,1.);d=-p.z;gl_Position=projectionMatrix*p;}', fragmentShader: `varying vec2 u;varying float d;uniform float t;void main(){float a=(pow(1.-u.y,${pow.toFixed(1)})*.7+.3)*(.65+.35*sin(u.y*70.+t*6.))*${amp.toFixed(2)}*smoothstep(1.5,8.,d);gl_FragColor=vec4(vec3(.1,1.,.85)*a,1.);}` }));
 // Worn stone: moss on top, cracks, and alien glyphs that glow.
 export const stone = () => uw(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .92 }), {
   color: `vec3 wn=toW(vNormal);vec4 st=triA(3.,wPos*.42,wn),sn=triN(3.,wPos*.42,wn);vec2 q=vec2(wPos.x+wPos.z,wPos.y);float a=fbm(q*1.3),b=fbm(q*4.+wPos.z);diffuseColor.rgb*=(.5+a*.5+b*.2)*(.35+st.rgb*2.3)*mix(.6,1.,sn.w);diffuseColor.rgb*=1.-.55*smoothstep(.06,.0,abs(fbm(q*.9+7.)-.47));

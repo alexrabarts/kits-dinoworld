@@ -4,7 +4,7 @@ A 3D browser game for children: explore a dinosaur island, travel through glowin
 
 ## Play
 
-Play online at https://alexrabarts.github.io/kits-dinoworld/, or run `just run` and open http://localhost:8124. The page loads three.js 0.180.0 from jsDelivr, so it needs an internet connection. On a tablet, use "Add to Home Screen" for a full-screen game.
+Play online at https://alexrabarts.github.io/kits-dinoworld/, or run `just run` and open http://localhost:8124. The page loads three.js 0.180.0 from jsDelivr, so it needs an internet connection. It draws with WebGPU, and with WebGL 2 on a browser that has no WebGPU. Add `?webgl` to the address to force WebGL. On a tablet, use "Add to Home Screen" for a full-screen game.
 
 | Action | Tablet | Keyboard and mouse | Gamepad |
 |---|---|---|---|

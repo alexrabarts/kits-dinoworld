@@ -1,10 +1,10 @@
 // Surface textures, drawn once on the GPU when the game starts. There are no image files.
 // uTA holds colour (as a square root) and height. uTN holds slope, shade in the gaps, and roughness. Each material is one layer, and every layer tiles.
 import * as THREE from 'three';
+import { FLAT, layers, shader, target } from './gfx.js';
 import { U } from './water.js';
 
 export const TEX = { grass: 0, litter: 1, sand: 2, rock: 3, bark: 4, scales: 5, ripple: 6 };
-const VS = 'varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}';
 const LIB = /* glsl */`
 float h1(vec2 p){p=fract(p*vec2(.1031,.1130)+.071);p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.y*17.3);}
 vec2 hh(vec2 p){return vec2(h1(p+11.),h1(p+57.));}
@@ -52,10 +52,10 @@ void main(){float col=floor(vUv.x*4.);vec2 p=vec2(fract(vUv.x*4.),vUv.y);if(col>
   if(x<.05){a=1.;c=vec3(1.25,1.05,.75)*(.75+.35*sin(x/.05*1.57+1.2));}gl_FragColor=vec4(clamp(c*.625,0.,1.),a);}`;
 
 export function makeTextures(r, small) {
-  const S = small ? 512 : 1024, n = REL.length, an = Math.min(small ? 4 : 8, r.capabilities.getMaxAnisotropy()), opt = { wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false, anisotropy: an };
-  const A = new THREE.WebGLArrayRenderTarget(S, S, n, opt), N = new THREE.WebGLArrayRenderTarget(S, S, n, opt), L = new THREE.WebGLRenderTarget(1024, 1024, { ...opt, wrapS: THREE.ClampToEdgeWrapping, wrapT: THREE.ClampToEdgeWrapping });
-  const sc = new THREE.Scene(), cam = new THREE.Camera(), q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)); q.frustumCulled = false; sc.add(q);
-  const draw = (fs, rt, layer) => { const m = new THREE.ShaderMaterial({ vertexShader: VS, fragmentShader: `varying vec2 vUv;${LIB}${fs}`, depthTest: false }); q.material = m; r.setRenderTarget(rt, layer); r.render(sc, cam); m.dispose(); };
+  const S = small ? 512 : 1024, n = REL.length, an = Math.min(small ? 4 : 8, r.capabilities?.getMaxAnisotropy?.() ?? 8), opt = { wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false, anisotropy: an };
+  const A = layers(S, S, n, opt), N = layers(S, S, n, opt), L = target(1024, 1024, { ...opt, wrapS: THREE.ClampToEdgeWrapping, wrapT: THREE.ClampToEdgeWrapping });
+  const sc = new THREE.Scene(), cam = new THREE.OrthographicCamera(), q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)); q.frustumCulled = false; sc.add(q);
+  const draw = (fs, rt, layer) => { const m = shader({ vertexShader: FLAT, side: THREE.DoubleSide, fragmentShader: `varying vec2 vUv;${LIB}${fs}`, depthTest: false }); q.material = m; r.setRenderTarget(rt, layer); r.render(sc, cam); m.dispose(); };
   REL.forEach(([s, ro], i) => { const G = GEN.replaceAll('KIND', i);
     draw(`${G}void main(){const float e=${(.25 / S).toFixed(7)};vec4 t=(gen(vUv+vec2(e,e*.5))+gen(vUv+vec2(-e*.5,e))+gen(vUv-vec2(e,e*.5))+gen(vUv+vec2(e*.5,-e)))*.25;gl_FragColor=vec4(sqrt(clamp(t.rgb,0.,1.)),clamp(t.a,0.,1.));}`, A, i);
     draw(`${G}void main(){const float e=${(1 / S).toFixed(7)};float h=gen(vUv).a;vec2 d=vec2(h-gen(vUv+vec2(e,0.)).a,h-gen(vUv+vec2(0.,e)).a)*${(s / (1 / S)).toFixed(4)};d/=sqrt(1.+dot(d,d));gl_FragColor=vec4(d*.5+.5,smoothstep(-.05,.5,h),${ro.toFixed(2)}-h*.12);}`, N, i); });

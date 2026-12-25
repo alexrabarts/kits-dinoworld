@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { points, shader } from './gfx.js';
 import { V } from './geo.js';
 import { SURF } from './water.js';
 
@@ -10,7 +11,7 @@ export class FX {
     const g = this.g = new THREE.BufferGeometry();
     for (const [k, arr] of [['position', this.p], ['col', this.c], ['dat', this.a]]) g.setAttribute(k, new THREE.BufferAttribute(arr, 3).setUsage(THREE.DynamicDrawUsage));
     this.u = { uPx: { value: 800 } };
-    const m = new THREE.Points(g, new THREE.ShaderMaterial({ uniforms: this.u, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
+    const m = points(g, shader({ uniforms: this.u, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
       vertexShader: 'attribute vec3 col,dat;varying vec3 vC,vA;uniform float uPx;void main(){vC=col;vA=dat;vec4 p=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*p;gl_PointSize=min(dat.y>0.?dat.x*uPx/-p.z:0.,uPx*.5);vA.y*=exp(p.z*.014)*smoothstep(1.5,6.,-p.z);}',
       fragmentShader: `varying vec3 vC,vA;void main(){vec2 q=gl_PointCoord*2.-1.;float r=length(q);if(r>1.)discard;
         if(vA.z<.5){float rim=smoothstep(.62,.95,r)*smoothstep(1.,.95,r);float hl=smoothstep(.3,.05,length(q-vec2(-.35,-.4)));float lo=smoothstep(.95,.6,length(q-vec2(.2,.25)))*smoothstep(.5,.9,r);

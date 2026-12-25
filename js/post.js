@@ -1,9 +1,11 @@
 // Frame pipeline: HDR scene -> light shafts + ambient occlusion -> bloom -> grade.
 import * as THREE from 'three';
+import { GPU, shader, target } from './gfx.js';
 import { U, WATER } from './water.js';
 
-const VS = 'varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}';
-const rt = (o = {}) => new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, depthBuffer: false, ...o });
+// In WebGPU the first row of a drawn picture is its top row, so v counts down the screen.
+const VS = `varying vec2 vUv;void main(){vUv=${GPU ? 'vec2(uv.x,1.-uv.y)' : 'uv'};gl_Position=vec4(position.xy,0.,1.);}`;
+const rt = (o = {}) => target(4, 4, { type: THREE.HalfFloatType, depthBuffer: false, ...o });
 
 export class Post {
   constructor(renderer) {
@@ -13,14 +15,14 @@ export class Post {
     this.shaft = rt();
     this.mips = Array.from({ length: 6 }, () => rt());
     this.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)); this.quad.frustumCulled = false;
-    this.qs = new THREE.Scene(); this.qs.add(this.quad); this.qc = new THREE.Camera();
-    const mk = (uniforms, fragmentShader, extra = {}) => new THREE.ShaderMaterial({
+    this.qs = new THREE.Scene(); this.qs.add(this.quad); this.qc = new THREE.OrthographicCamera();
+    const mk = (uniforms, fragmentShader, extra = {}) => shader({
       uniforms, vertexShader: VS, fragmentShader, depthTest: false, depthWrite: false, ...extra });
 
     this.mShaft = mk({ ...U, tD: { value: null }, uPI: { value: new THREE.Matrix4() }, uCW: { value: new THREE.Matrix4() }, uRes: { value: new THREE.Vector2() }, uUnder: { value: 0 }, uSunS: { value: new THREE.Vector3() } }, `
       ${WATER}
       varying vec2 vUv;uniform sampler2D tD;uniform mat4 uPI,uCW;uniform vec2 uRes;uniform float uUnder;uniform vec3 uSunS;
-      vec3 vp(vec2 uv){vec4 p=uPI*vec4(vec3(uv,texture2D(tD,uv).r)*2.-1.,1.);return p.xyz/p.w;}
+      vec3 vp(vec2 uv){vec4 p=uPI*vec4(${GPU ? 'uv.x*2.-1.,1.-uv.y*2.,texture2D(tD,uv).r' : 'vec3(uv,texture2D(tD,uv).r)*2.-1.'},1.);return p.xyz/p.w;}
       void main(){
         vec3 P=vp(vUv);float dist=length(P);
         vec3 ro=uCW[3].xyz,rd=normalize(mat3(uCW)*P);

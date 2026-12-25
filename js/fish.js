@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { instances } from './gfx.js';
 import { loft, foil, merge, ball, curve, V, clamp, smooth, damp, rng } from './geo.js';
 import { zone, CITY } from './map.js';
 import { uw, SURF } from './water.js';
@@ -47,7 +48,7 @@ export class Fishes {
       for (let i = 0; i < sp.n; i++) { ph[i * 2] = this.rand() * 6.28; ph[i * 2 + 1] = .85 + this.rand() * .3; }
       g.setAttribute('aPh', new THREE.InstancedBufferAttribute(ph, 2));
       sp.rim = { uRim: { value: new THREE.Color(0, 0, 0) } };
-      const m = new THREE.InstancedMesh(g, uw(new THREE.MeshPhysicalMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: sp.metal ? .2 : .34,
+      const m = instances(g, uw(new THREE.MeshPhysicalMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: sp.metal ? .2 : .34,
         metalness: sp.metal || .12, iridescence: sp.big ? 0 : .7, iridescenceIOR: 1.6 }), {
         uniforms: sp.rim, vpars: 'attribute vec2 aPh;',
         vert: `float bk=smoothstep(.35,-.5,position.z);transformed.x+=sin(uTime*${sp.big ? '6.' : '13.'}*aPh.y+aPh.x+position.z*7.)*bk*bk*.13;`,

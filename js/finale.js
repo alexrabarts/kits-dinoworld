@@ -1,5 +1,6 @@
 // What happens when the dino book is full: the parade, the volcano cave, the secret egg, and more things to zap.
 import * as THREE from 'three';
+import { points, shader } from './gfx.js';
 import { V, merge, tint, ball, rod, cone, blob, fbm, lerp, clamp, damp, smooth, rng } from './geo.js';
 import { uw } from './water.js';
 import { CAVE, START } from './world.js';
@@ -15,7 +16,7 @@ export class Fireworks {
     this.n = n; this.i = 0; this.t = 0; const g = this.g = new THREE.BufferGeometry(); this.a = {};
     for (const [k, s] of [['position', 3], ['vel', 3], ['col', 3], ['dat', 3]]) { this.a[k] = new THREE.BufferAttribute(new Float32Array(n * s), s).setUsage(THREE.DynamicDrawUsage); g.setAttribute(k, this.a[k]); }
     this.a.dat.array.fill(-99); this.u = { uT: { value: 0 }, uPx: px };
-    this.m = new THREE.Points(g, new THREE.ShaderMaterial({ uniforms: this.u, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    this.m = points(g, shader({ uniforms: this.u, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
       vertexShader: 'attribute vec3 vel,col,dat;uniform float uT,uPx;varying vec3 vC;void main(){float t=uT-dat.x,q=t/dat.y;float on=step(0.,t)*step(q,1.);vec3 p=position+vel*(1.-exp(-1.7*t))/1.7;p.y-=dat.z*t*t*.9;vec4 v=modelViewMatrix*vec4(p,1.);gl_Position=projectionMatrix*v;gl_PointSize=on*clamp(uPx*dat.z*1.5/-v.z,2.5,60.);vC=col*(1.-q)*(1.6+.9*sin(t*30.+position.x+vel.y*9.));}',
       fragmentShader: 'varying vec3 vC;void main(){float r=length(gl_PointCoord*2.-1.);if(r>1.)discard;gl_FragColor=vec4(vC*pow(1.-r,1.6)*2.2,1.);}' })); this.m.frustumCulled = false; this.m.renderOrder = 6; this.m.visible = false; scene.add(this.m);
   }
@@ -73,7 +74,7 @@ export class Cave {
     for (let i = 0; i < 15; i++) { const a = lerp(-.12, Math.PI + .12, i / 14), r = 6.4 + R() * .8, s = 1.9 + R() * .9; L.push(blob(3, (v) => { v.multiplyScalar(.75 + fbm(v.x * 1.6 + i * 3 + 20, v.y * 1.6 + v.z + 20) * .5); }).scale(s, s, s * 1.5).translate(Math.cos(a) * r, Math.sin(a) * r * .95 + .4, -1 - R())); }
     for (let i = 0; i < 9; i++) { const a = R() * Math.PI, r = 9 + R() * 3.5, s = 2.4 + R() * 1.6; L.push(blob(3, (v) => { v.multiplyScalar(.75 + fbm(v.x * 1.4 + i * 5 + 50, v.y * 1.4 + v.z + 30) * .5); }).scale(s, s, s).translate(Math.cos(a) * r, Math.sin(a) * r * .6, -5 - R() * 3)); }
     const rock = new THREE.Mesh(merge(L.map((g) => tint(g, .3, .22, .19))), uw(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .95 }), { color: 'vec3 wn=toW(vNormal);vec4 st=triA(3.,wPos*.3,wn),sn=triN(3.,wPos*.3,wn);float a=fbm(wPos.xy*.8+wPos.z*.5);diffuseColor.rgb*=(.55+a)*(.35+st.rgb*2.4)*mix(.55,1.,sn.w);', normal: 'normal=normalize(normal+toV(sn.xyz)*1.2);', emis: 'float la=fbm(vObj.xy*.55+vObj.z*.4+9.);totalEmissiveRadiance+=vec3(4.,.8,.1)*smoothstep(.03,.0,abs(la-.45))*(.7+.4*sin(uTime*1.5+vObj.x));' })); rock.castShadow = rock.receiveShadow = true; o.add(rock);
-    const back = new THREE.Mesh(new THREE.CircleGeometry(7, 40), new THREE.ShaderMaterial({ vertexShader: 'varying vec2 u;void main(){u=uv*2.-1.;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: 'varying vec2 u;void main(){float r=length(u-vec2(0.,-.25));gl_FragColor=vec4(mix(vec3(1.5,.55,.12),vec3(.03,.012,.02),smoothstep(0.,.75,r)),1.);}' })); back.position.set(0, 1.2, -4.2); o.add(back);
+    const back = new THREE.Mesh(new THREE.CircleGeometry(7, 40), shader({ vertexShader: 'varying vec2 u;void main(){u=uv*2.-1.;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: 'varying vec2 u;void main(){float r=length(u-vec2(0.,-.25));gl_FragColor=vec4(mix(vec3(1.5,.55,.12),vec3(.03,.012,.02),smoothstep(0.,.75,r)),1.);}' })); back.position.set(0, 1.2, -4.2); o.add(back);
     // The egg: as tall as two heroes, with a rainbow shell.
     const eg = new THREE.SphereGeometry(1, 48, 36), p = eg.attributes.position; for (let i = 0; i < p.count; i++) { const h = p.getY(i); p.setXYZ(i, p.getX(i) * (1 - h * .18), h * 1.32, p.getZ(i) * (1 - h * .18)); } eg.computeVertexNormals();
     this.egg = new THREE.Mesh(tint(eg, (x, yy, z) => { const n = fbm(x * 2.2 + 30, yy * 2.2 + z * 2 + 30), q = HUES[Math.floor(clamp((yy + 1.32) / 2.64 + n * .25 - .1, 0, .99) * 6)]; return n > .52 ? [.75, .68, .5] : q.map((v) => v * .55); }), uw(new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: .25, clearcoat: 1 }), { fpars: 'uniform float uCrack;', uniforms: this.u = { uCrack: { value: 0 } }, emis: 'float ck=fbm(vObj.xy*2.6+vObj.z*2.1+4.);totalEmissiveRadiance+=diffuseColor.rgb*.12+vec3(5.,4.,1.6)*uCrack*smoothstep(.045*uCrack,.0,abs(ck-.47));' })); this.egg.scale.setScalar(1.35); this.egg.position.set(0, 1.7, -.6); this.egg.castShadow = true; o.add(this.egg); this.eggP = V(CAVE.x, y + 1.7, CAVE.z - .6);
