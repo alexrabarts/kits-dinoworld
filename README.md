@@ -107,6 +107,7 @@ Animals become ready to be friends one kind at a time, as the story needs them. 
 - `js/feed.js`: throwing food, the ring, and favourite foods.
 - `js/camp.js`: the babies, their camp, names and meals.
 - `js/photo.js`: the camera, the stars and the album.
+- `js/cliff.js`: the climb to call the mother ship. The rock, the pull-ups, the Carnotaurus that bites the seat of his shorts, and the scenes before and after.
 - `js/night.js`: day and night. The clock, the fireflies, the camp lamps, sleep on the straw bed, and three animals that only come out at night (`just model beasts --night`).
 - `js/carry.js`: turns a saved game into one line of text, and back.
 - `sw.js`, `manifest.webmanifest`: the copy for play with no internet, and the Home Screen game. A new version replaces the old copy only when every file of it has arrived.

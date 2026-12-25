@@ -67,7 +67,7 @@ export class Hero {
   // mode: idle, run, air, swim or ride. Call this first, then put the root in its place, then call place().
   update(dt, mode, sp, pitch, turn) {
     if (this.floating) mode = 'air'; // the light of the mother ship lifts him
-    const foot = mode === 'run' || mode === 'idle'; if (mode === 'idle') mode = 'run'; if (mode !== this.mode) { for (const o of this.old) o[1].copy(o[0].quaternion); this.mix = 0; if (this.mode === 'air' && foot) this.dipV = -1.15; this.mode = mode; this.landing = foot; }
+    const foot = mode === 'run' || mode === 'idle'; if (mode !== 'climb') this.grip = null; if (mode === 'idle') mode = 'run'; if (mode !== this.mode) { for (const o of this.old) o[1].copy(o[0].quaternion); this.mix = 0; if (this.mode === 'air' && foot) this.dipV = -1.15; this.mode = mode; this.landing = foot; }
     this.dt = dt; this.foot = foot; this.sp = sp; this.pitch = pitch; this.turn = turn; this.t += dt; this.ph += dt * (4.5 + sp * .35); this.mix = Math.min(1, this.mix + dt / (foot ? .13 : .22)); this.wave = Math.max(0, this.wave - dt); this.toss = Math.max(0, this.toss - dt); this.spin = mode === 'air' ? Math.max(0, (this.spin || 0) - dt / .5) : 0; this.u.uHit.value *= Math.exp(-dt * 5); if (dt > 0) { this.acc += (clamp((sp - this.was) / dt / 30, -1, 1) - this.acc) * damp(9, dt); this.was = sp; } this.dipV += (-this.dip * 260 - this.dipV * 19) * dt; this.dip += this.dipV * dt;
     this.u.uFlow.value += ((foot && sp < .4 ? .06 : clamp(sp / 16, .1, 1)) - this.u.uFlow.value) * damp(4, dt); this.mask.visible = mode === 'swim' || !!this.wet; for (const x of this.fins) x.visible = mode === 'swim'; this.blink -= dt; for (const l of this.lids) l.rotation.x = lerp(-.8, .62, clamp(1 - Math.abs(this.blink - .08) / .08)); if (this.blink < 0) this.blink = 2 + Math.random() * 3;
   }
@@ -82,14 +82,20 @@ export class Hero {
     if (mode === 'air') { P.bx = .1; P.a0 = [-.5, -1.1]; P.a1 = [-.7, -.5]; P.az = .95; P.l0 = [-1.05, .1]; P.l1 = [1.25, .85]; P.hx = .05; if (this.spin > .15) { P.a0 = [-1.3, -1.3]; P.a1 = [-1.2, -1.2]; P.az = .2; P.l0 = [-1.9, -1.9]; P.l1 = [2, 2]; P.hx = .4; } }
     if (mode === 'swim') { P.bx = 1.45 - this.pitch; P.by = .1; P.a0 = [-2.7 + s * .5, -2.7 + s * .5]; P.a1 = [-.2, -.2]; P.az = .35 + Math.max(0, -s) * .5; P.l0 = [Math.sin(f * 1.7) * .4, -Math.sin(f * 1.7) * .4]; P.l1 = [.18 + Math.max(0, Math.cos(f * 1.7)) * .35, .18 + Math.max(0, -Math.cos(f * 1.7)) * .35]; P.hx = -.75; }
     if (mode === 'ride') { P.by = .1 + Math.sin(f * .5) * .012; P.bx = .12 + sp * .006; P.a0 = [-.95, -.95]; P.a1 = [-.5, -.5]; P.l0 = [-1.1, -1.1]; P.l1 = [1.05, 1.05]; P.lz = 1.05; P.hx = -.08; if (this.rodeo) { P.a0 = [-.95, -2.7 + Math.sin(t * 9) * .25]; P.a1 = [-.5, -.35]; } }
+    if (mode === 'climb') { const y = this.grip ? (this.grip[0].y + this.grip[1].y) / 2 - R.position.y : 1.1, u = smooth(1.13 * this.k, .74 * this.k, y); P.bx = lerp(-.1, .1, u); P.l0 = [0, 1].map((i) => lerp(-.25, -1.15, u) + Math.sin(t * 7.5 + i * Math.PI) * lerp(.34, .2, u)); P.l1 = [0, 1].map((i) => lerp(.55, 1.5, u) + Math.sin(t * 7.5 + i * Math.PI + 1) * .28); P.lz = .12; P.hx = lerp(-.5, -.1, u) + (this.peer ? .35 : 0); P.hy = this.peer ? 1.05 : 0; }
     B.rotation.set(L('bx', P.bx) + smooth(0, 1, 1 - (this.spin || 1)) * 6.2832, 0, L('bz', P.bz)); const fast = foot ? damp(30, dt) : k; B.position.set(0, L('by', P.by, fast), 0);
     // The hips and the chest turn against each other, and the weight moves over the foot that stands.
     this.hips.rotation.set(0, -sw * .13 * go, sway * .03 + Math.sin(6.283 * (G.ph - .1)) * .035 * go * (foot ? 1 : 0)); this.hips.position.x = sway * .012 + Math.sin(6.283 * (G.ph + .07)) * -.01 * go; this.chest.rotation.set(L('cx', P.cx), sw * lerp(.2, .3, run) * go + look * .12, -sway * .045);
     const set = (b, x, y, z) => { q0.setFromEuler(E.set(x, y, z)); b.quaternion.copy(q0); };
     this.arms.forEach(([a, b, c], i) => { const q = i ? 1 : -1; if (i && (this.cock || this.toss > 0)) { const w = this.toss / .34, f = damp(26, dt); set(a, L('a1', this.cock ? -2.75 : lerp(-.75, -2.9, w * w), f), 0, L('z1', .22, f)); set(b, L('b1', this.cock ? -1.25 : -.15, f), 0, L('y1', 0, f)); set(c, 0, 0, L('w1', 0)); return; } const wv = i && wave > 0; set(a, L('a' + i, wv ? -.1 : P.a0[i], foot && !wv && run > .2 ? damp(28, dt) : k), 0, L('z' + i, wv ? 2.5 + Math.sin(wave * 14) * .22 : q * P.az)); set(b, L('b' + i, wv ? -.25 : P.a1[i]), 0, L('y' + i, wv ? .25 + Math.sin(wave * 14 - .7) * .35 : -q * (.06 + run * .35))); set(c, .05 * s, 0, L('w' + i, wv ? Math.sin(wave * 14 - 1.3) * .3 : 0)); });
-    this.head.rotation.set(L('hx', P.hx), L('hy', -turn * .35 + look * .5 - (foot ? sw * .12 * go : 0)), -this.chest.rotation.z - sway * .02);
+    this.head.rotation.set(L('hx', P.hx), L('hy', (P.hy || 0) - turn * .35 + look * .5 - (foot ? sw * .12 * go : 0)), -this.chest.rotation.z - sway * .02);
+    if (mode === 'climb' && this.grip) this.reach();
     if (foot && ground) this.stand(); else this.legs.forEach(([a, b, c, d], i) => { set(a, P.l0[i], 0, (i ? 1 : -1) * (P.lz || .04)); set(b, P.l1[i], 0, 0); set(c, mode === 'swim' ? .9 : mode === 'ride' ? .1 : .45, 0, 0); set(d, 0, 0, 0); });
     if (this.mix < 1) { const w = smooth(0, 1, this.mix); for (const [b, q] of this.old) { if (foot && this.arms.flat().includes(b)) continue; b.quaternion.copy(q0.copy(q).slerp(b.quaternion, w)); } }
+  }
+  // Put both hands on the rock.
+  reach() {
+    this.root.updateMatrixWorld(true); m0.copy(this.chest.matrixWorld).invert(); this.chest.getWorldQuaternion(q2).invert(); this.arms.forEach(([a, b, c], i) => { const s = i ? 1 : -1; a2.copy(this.grip[i]).applyMatrix4(m0); a3.set(-s * .75, .6, -.25); const e = bend(a.position, a2, UPPER, FORE, a3, -1, q0); a.quaternion.copy(q0); b.quaternion.setFromAxisAngle(X, e); c.quaternion.setFromEuler(E.set(-.55, 0, 0)); });
   }
   // Bend each leg so that its foot is where the gait has put it.
   stand() {

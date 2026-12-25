@@ -4,6 +4,7 @@ export function attach(g) {
   let n = 0, still = 0, side = 0, last = { x: 0, z: 0 };
   g.bot = (walk) => {
     if (g.buck.on) { n++; if (n % 14 === 0) g.lag = g.buck.lean; const k = g.lag || 0; return { x: Math.abs(k) > .25 ? -Math.sign(k) : 0, y: 0 }; } // a first ride: push the other way, a little late like a person
+    if (g.cliff.on) { n++; return { x: 0, y: 0, hop: g.cliff.play && n % 9 === 0 }; }
     n++; const h = g.hunter, m = g.mount, L = g.lockNow(), T = g.target, food = L && L === g.hunt?.job && m?.key === L.key && g.hunt.state !== 'off'; let t = h ? h.pos : g.way(food ? g.hunt.p : g.now().at()), i = { x: 0, y: 0, z: g.goal === 6, act: n % 20 === 0 && !!g.target?.go && !(m && g.target.b?.friend) && !(g.target.b?.friend && (g.goal > 6 || g.goal === 5 || g.goal === 4)) };
     if (T?.feed && (L ? T.b.key === L.key : [1, 14, 15, 16].includes(g.goal))) return { x: 0, y: 0, z: false, act: n % 4 === 0 }; // stand still and throw: act() waits for the green ring
     if (L) { i.off = !!m && m.key !== L.key; i.act = n % 20 === 0 && !!T?.go && (T.label === L.act || (!m && T.b?.key === L.key)); if (T?.go && T.label === L.act) return { ...i, x: 0, y: 0 }; } else {
