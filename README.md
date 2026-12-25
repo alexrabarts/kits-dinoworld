@@ -68,6 +68,10 @@ Open the camera and look for an animal. A photo gets one to three stars: get nea
 
 The star gate then works both ways. A second sea cave also joins the sunken city to the home sea, once a megalodon has broken the rocks in it. After the journey, flyers can go over the mountains. Lava hurts, but it always throws the player back out.
 
+There are three races: one on land, one in the sea and one in the sky. Ride an animal of the right kind to the start and go through the rings against the clock. The game keeps the best time and the stars for each race.
+
+**Things to wear** in the dino book opens the hats and the colours for the hero and the babies. Eggs and photos with three stars unlock more of them. A friend who plays along sees the clothes of the hero.
+
 Hot springs in the volcano land bubble, then blow a jet of steam. Stand in the jet on foot and it throws the hero into the air, with no harm done.
 
 On foot, the **Call** button (key C) brings a friend to the hero: the one that the story needs now, or the last one ridden.
@@ -107,6 +111,8 @@ Animals become ready to be friends one kind at a time, as the story needs them. 
 - `js/feed.js`: throwing food, the ring, and favourite foods.
 - `js/camp.js`: the babies, their camp, names and meals.
 - `js/photo.js`: the camera, the stars and the album.
+- `js/hats.js`: the models and pictures of the hats, and the colours. `js/wear.js`: the screen to put them on, what unlocks them, and where a hat sits on each baby.
+- `js/race.js`: the three races. The courses, the rings, the clock, the stars and the best times.
 - `js/cliff.js`: the climb to call the mother ship. The rock, the pull-ups, the Carnotaurus that bites the seat of his shorts, and the scenes before and after.
 - `js/night.js`: day and night. The clock, the fireflies, the camp lamps, sleep on the straw bed, and three animals that only come out at night (`just model beasts --night`).
 - `js/carry.js`: turns a saved game into one line of text, and back.

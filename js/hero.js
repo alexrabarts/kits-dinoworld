@@ -5,6 +5,7 @@ import { uw } from './water.js';
 import { hair, ringlets, flower, backpack } from './outfit.js';
 import { model } from './model.js';
 import { Gait, bend } from './gait.js';
+import { HATS, RAINBOW, hat, paint } from './hats.js';
 
 const BOY = await model('boy'), SHARED = new Set(Object.values(BOY)); // meshes that more than one hero can use
 let GIRL = null; export const girl = () => (GIRL ||= model('girl').then((m) => { m.curls = ringlets(); m.flower = flower(); for (const q of Object.values(m)) SHARED.add(q); return m; }).catch((e) => { GIRL = null; throw e; })); // only loaded for a game with two players
@@ -58,16 +59,20 @@ export class Hero {
     this.wave = this.toss = 0; this.cock = false; this.blink = 2; this.p = {}; this.ph = 0; this.t = Math.random() * 20; this.mode = ''; this.mix = 1; this.old = [...this.arms.flat(), ...this.legs.flat()].map((b) => [b, b.quaternion.clone()]); this.dip = this.dipV = this.acc = this.was = 0;
     this.gait = new Gait([-1, 1].map((s, i) => ({ x: s * .068, z: .035, walk: i / 2, run: i / 2 })), TALL - .045);
   }
-  dress([hide, , , her]) { this.u.uHide.value.setRGB(...hide); this.her = !!her; if (her) girl().then((m) => { if (this.her && !this.gone) this.be(m); }).catch(() => {}); else this.be(null); }
+  dress([hide, , , her]) { this.own = hide; this.shirt(); this.her = !!her; if (her) girl().then((m) => { if (this.her && !this.gone) this.be(m); }).catch(() => {}); else this.be(null); }
   be(m) { // her own face, ringlets and height, on the same body
     const L = this.look; L.face.geometry = (m || BOY).face; L.brows.geometry = (m || BOY).hair; L.locks.geometry = m ? m.curls : L.boy; this.root.scale.setScalar(this.k = m ? 1.08 : 1); this.head.scale.setScalar(m ? .885 : .93);
-    if (m && !L.flower) { L.flower = L.add(m.flower, this.head, L.S); L.flower.position.set(-.142, .098, .078); L.flower.rotation.set(-.35, -1.05, .2, 'YXZ'); } if (L.flower) L.flower.visible = !!m;
+    if (m && !L.flower) { L.flower = L.add(m.flower, this.head, L.S); L.flower.position.set(-.142, .098, .078); L.flower.rotation.set(-.35, -1.05, .2, 'YXZ'); } if (L.flower) L.flower.visible = !!m && !this.hat;
   }
-  remove() { this.gone = true; this.look.boy.dispose(); this.root.removeFromParent(); this.root.traverse((o) => { if (!SHARED.has(o.geometry)) o.geometry?.dispose(); o.material?.dispose(); o.skeleton?.dispose(); }); }
+  // Things to wear: a hat and a colour, as numbers from hats.js.
+  wear(h = 0, c = 0) { this.col = c; this.shirt(); if ((this.hatN || 0) === h) return; this.hatN = h; this.hat?.removeFromParent(); this.hat = hat(h); const L = this.look; L.locks.scale.y = HATS[h]?.flat ? .7 : .84; if (L.flower) L.flower.visible = !!this.her && !this.hat; if (this.hat) { this.hat.scale.setScalar(.178); this.hat.position.set(0, HATS[h].flat ? .085 : HATS[h].id === 'party' ? .15 : .1, -.022); this.hat.rotation.x = HATS[h].id === 'party' ? -.14 : -.07; this.head.add(this.hat); } }
+  shirt() { const v = this.u.uHide.value; if (this.col) paint(this.col, this.t || 0, 'shirt', v); else v.setRGB(...(this.own || [1, 1, 1])); }
+  remove() { this.gone = true; this.hat?.removeFromParent(); this.look.boy.dispose(); this.root.removeFromParent(); this.root.traverse((o) => { if (!SHARED.has(o.geometry)) o.geometry?.dispose(); o.material?.dispose(); o.skeleton?.dispose(); }); }
   // mode: idle, run, air, swim or ride. Call this first, then put the root in its place, then call place().
   update(dt, mode, sp, pitch, turn) {
     if (this.floating) mode = 'air'; // the light of the mother ship lifts him
     const foot = mode === 'run' || mode === 'idle'; if (mode !== 'climb') this.grip = null; if (mode === 'idle') mode = 'run'; if (mode !== this.mode) { for (const o of this.old) o[1].copy(o[0].quaternion); this.mix = 0; if (this.mode === 'air' && foot) this.dipV = -1.15; this.mode = mode; this.landing = foot; }
+    if (this.col === RAINBOW) this.shirt(); if (this.hat?.blade) this.hat.blade.rotation.y += dt * (4 + Math.abs(sp) * 2.5);
     this.dt = dt; this.foot = foot; this.sp = sp; this.pitch = pitch; this.turn = turn; this.t += dt; this.ph += dt * (4.5 + sp * .35); this.mix = Math.min(1, this.mix + dt / (foot ? .13 : .22)); this.wave = Math.max(0, this.wave - dt); this.toss = Math.max(0, this.toss - dt); this.spin = mode === 'air' ? Math.max(0, (this.spin || 0) - dt / .5) : 0; this.u.uHit.value *= Math.exp(-dt * 5); if (dt > 0) { this.acc += (clamp((sp - this.was) / dt / 30, -1, 1) - this.acc) * damp(9, dt); this.was = sp; } this.dipV += (-this.dip * 260 - this.dipV * 19) * dt; this.dip += this.dipV * dt;
     this.u.uFlow.value += ((foot && sp < .4 ? .06 : clamp(sp / 16, .1, 1)) - this.u.uFlow.value) * damp(4, dt); this.mask.visible = mode === 'swim' || !!this.wet; for (const x of this.fins) x.visible = mode === 'swim'; this.blink -= dt; for (const l of this.lids) l.rotation.x = lerp(-.8, .62, clamp(1 - Math.abs(this.blink - .08) / .08)); if (this.blink < 0) this.blink = 2 + Math.random() * 3;
   }

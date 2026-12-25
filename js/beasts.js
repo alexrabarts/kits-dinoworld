@@ -124,7 +124,7 @@ SPECIES.ophthalmosaurus = { name: 'Ophthalmosaurus', kind: 'sea', fact: 'Its eye
   neck: { at: [0, 1.3], keys: [[0, 0, .53, .56], [.5, .03, .43, .44], [.88, .02, .27, .27], [1.15, -.02, .12, .13], [1.75, -.04, .055, .06], [2.05, -.04, .016, .02]] }, eye: [.34, .1, .6, .145], iris: [3.6, 2.6, .5], legs: [], flip: [[.55, -.32, .75, 1.15, .5], [.3, -.28, -1.6, .65, .3]],
   extra: (N, pt, B) => { const f = [.05, .1, .2]; B.push(foil([0, .1, -3.1], [0, -.15, -3.3], [0, 1, -4.05], [0, .85, -4.15], .04, [1, 0, 0], f), foil([0, -.05, -3.1], [0, -.2, -3.35], [0, -1.15, -4.1], [0, -1, -4.2], .04, [1, 0, 0], f), foil([0, .68, .25], [0, .6, -.55], [0, 1.4, -.55], [0, 1.25, -.75], .04, [1, 0, 0], f)); } };
 export const OWLS = ['shuvuuia', 'anurognathus', 'ophthalmosaurus'];
-const FP = FADEP + 'uniform float uHappy,uHit,uS;';
+const FP = FADEP + 'uniform float uHappy,uHit,uS;uniform vec4 uDye;';
 const cache = {};
 // Parts that JS makes (eyes, horns, teeth, sails) join the skin from Blender. pick(x, y, z) names the bone that carries a point.
 function join(skin, parts) {
@@ -160,13 +160,13 @@ function models(key) {
 export class Beast {
   constructor(scene, key, pos, i = 0) {
     const o = this.o = SPECIES[key]; this.key = key; this.k = o.k || 1; this.root = new THREE.Group(); this.root.scale.setScalar(this.k); scene.add(this.root); this.scene = scene; this.pos = pos.clone(); this.homeP = pos.clone(); this.yaw = i * 2.1; this.pitch = 0; this.roll = 0; this.speed = 0; this.ph = i * 1.7; this.friend = false; this.fed = 0; this.need = o.all ? o.feeds : 8 + o.feeds * 2; this.woo = this.wooed = this.gape = this.wait = this.chew = this.peck = this.leap = this.jolt = this.hop = 0; this.state = 'roam'; this.t = 0; this.turn = i * 3; this.to = pos.clone(); this.dir = V(0, 0, 1); this.mouth = V(); this.happy = 0; this.open = 0; this.look = 0; this.rad = o.rad * (o.shark ? 1 : this.k); this.sleep = 0; this.lift = 0;
-    this.u = { ...(this.see = fadeU()), uHappy: { value: 0 }, uHit: { value: 0 }, uS: { value: 3.4 / Math.max(.25, this.rad) } };
+    this.u = { ...(this.see = fadeU()), uHappy: { value: 0 }, uHit: { value: 0 }, uS: { value: 3.4 / Math.max(.25, this.rad) }, uDye: { value: new THREE.Vector4(1, 1, 1, 0) } };
     if (o.shark) { this.sh = new Shark(o.shark, this.see); this.sh.root.scale.set(o.len * (o.wide || 1), o.len * (o.wide ? 1.12 : 1), o.len); this.root.add(this.sh.root); }
     else {
       const m = models(key), sea = o.kind === 'sea';
       const mat = () => uw(new THREE.MeshPhysicalMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: sea ? .38 : .66, clearcoat: sea ? .4 : 0, clearcoatRoughness: .35 }), { uniforms: this.u, fpars: FP,
         // Scales soften, then fade to their average, before the gaps between them are thinner than a pixel.
-        color: FADE + 'vec2 sq=vec2(vObj.z+vObj.x*.6,vObj.y+vObj.x*.5)*uS*3.;vec2 su=sq/12.;vec4 sc=tA(5.,su),sn=tN(5.,su);diffuseColor.rgb*=(.38+1.05*sc.r)*mix(.8,1.04,sn.z);',
+        color: FADE + 'vec2 sq=vec2(vObj.z+vObj.x*.6,vObj.y+vObj.x*.5)*uS*3.;vec2 su=sq/12.;vec4 sc=tA(5.,su),sn=tN(5.,su);diffuseColor.rgb*=(.38+1.05*sc.r)*mix(.8,1.04,sn.z);diffuseColor.rgb=mix(diffuseColor.rgb,uDye.rgb*dot(diffuseColor.rgb,vec3(.4,.5,.1))*1.5,uDye.w);',
         normal: 'normal=bend(normal,su,sn.xy*.8);',
         emis: 'if(uHappy+uHit>.01){float rm=pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),2.2);totalEmissiveRadiance+=vec3(1.,.62,.18)*uHappy*(.02+rm*.9)+vec3(1.,.3,.03)*uHit*(.04+rm*.9)*(1.+.6*sin(uTime*9.));}' /* light on the outline only, so the skin keeps its pattern */ });
       const M = mat(), add = (g, p) => { const x = new THREE.Mesh(g, M); x.castShadow = x.receiveShadow = true; p.add(x); return x; };

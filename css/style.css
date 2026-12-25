@@ -137,5 +137,16 @@ html,body{touch-action:none;-webkit-touch-callout:none;-webkit-tap-highlight-col
 #move{z-index:5;background:#241208d9;overflow-y:auto}#move p{max-width:34em}.two{display:flex;flex-wrap:wrap;justify-content:center;gap:14px}#mv-in[hidden]{display:none}#mv-in{flex:none;font:inherit;font-size:18px;width:min(560px,100%);padding:12px 16px;border:0;border-radius:16px;resize:none;background:#fff6df;color:#40210a;user-select:text;-webkit-user-select:text;touch-action:auto}#mv-copy:disabled{opacity:.45}
 @media(max-height:480px){#title{display:grid;grid-template-columns:repeat(3,auto);justify-content:start;align-content:center}#title[hidden]{display:none}#title>h1,#title>p,#title>#play{grid-column:1/-1;justify-self:start}}
 /* On the cliff only the pull-up bar shows, at the top, so that nothing covers the climber. */
-.climb #goal{display:none}.touch.climb #boss{top:max(14px,env(safe-area-inset-top,0px));width:min(320px,38vw)}
-@media(max-width:680px){.touch.climb #boss{top:142px;width:calc(100vw - 32px)}}
+.climb #goal,.race #goal,.race #cam{display:none}.touch.climb #boss,.touch.race #boss{top:max(14px,env(safe-area-inset-top,0px));width:min(320px,38vw)}
+@media(max-width:680px){.touch.climb #boss,.touch.race #boss{top:142px;width:calc(100vw - 32px)}}
+.race #count{font-size:52px;-webkit-text-stroke-width:2px}.race #count.beat{font-size:96px}
+
+/* Things to wear: the hero stands on the left, the buttons are on the right */
+#wear{align-items:flex-end;gap:14px}#wr{pointer-events:auto;box-sizing:border-box;width:min(520px,54vw);max-height:calc(100% - 96px);overflow-y:auto;overscroll-behavior:contain;padding:18px 20px;border-radius:26px;background:#241208d0}#wr h2{font-size:34px;margin:0}#wr p{margin:6px 0 12px;font-size:18px;min-height:2.6em}
+#wr-who{display:flex;gap:8px;overflow-x:auto;margin-bottom:12px;touch-action:pan-x}#wr-who:empty{display:none}#wr-who .alt{flex:none;min-width:0;padding:8px 18px;font-size:18px;min-height:46px}#wr-who [aria-pressed=true]{background:var(--sun);color:#40210a}
+.wrow{display:grid;grid-template-columns:repeat(auto-fill,minmax(82px,1fr));gap:10px;margin-bottom:14px}.wr{position:relative;aspect-ratio:1;min-height:0;padding:9px;border-radius:20px;background:#fff6df;border:5px solid transparent;color:#40210a;box-sizing:border-box}.wr svg{width:100%;height:100%;display:block}.wr i{display:block;width:100%;height:100%;border-radius:50%}.wr[aria-pressed=true]{border-color:var(--sun);box-shadow:0 0 0 3px #40210a}
+.wr.no{background:#cbbba0}.wr.no svg,.wr.no i{filter:grayscale(.85);opacity:.45}.wr small{position:absolute;left:0;right:0;bottom:3px;font-size:14px;font-weight:900;text-align:center;white-space:nowrap}#wr-col .wr{border-radius:50%}
+@media(max-height:480px){#wr{padding:10px 14px;max-height:calc(100% - 66px)}#wr h2{display:none}#wr p{margin:0 0 8px;font-size:16px;min-height:0}.wrow{grid-template-columns:repeat(auto-fill,minmax(62px,1fr));gap:8px;margin-bottom:8px}.wr{padding:6px;border-width:4px;border-radius:16px}.wr small{font-size:11px}#wear{gap:8px;padding-top:10px;padding-bottom:10px}}
+@media(orientation:portrait){#wear{align-items:center;justify-content:flex-end}#wr{width:min(620px,94vw);max-height:52vh}}
+body:has(#wear:not([hidden])) nav{display:none}
+#wr,#wr-hat,#wr-col,#wr button{touch-action:pan-y}#wr-who,#wr-who button{touch-action:pan-x}#wr,#wr-who{scrollbar-width:none}
