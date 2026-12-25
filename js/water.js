@@ -10,7 +10,7 @@ export const SURF = 0;
 export const SUN = new THREE.Vector3(0.62, 0.78, 0.42).normalize();
 const c = (r, g, b) => ({ value: new THREE.Color().setRGB(r, g, b) });
 export const U = {
-  uTime: { value: 0 }, uCaus: { value: null }, uSun: { value: SUN }, uDen: { value: 1 }, uH: { value: null }, uTA: { value: null }, uTN: { value: null }, uAO: { value: null },
+  uTime: { value: 0 }, uNight: { value: 0 }, uCaus: { value: null }, uSun: { value: SUN }, uDen: { value: 1 }, uH: { value: null }, uTA: { value: null }, uTN: { value: null }, uAO: { value: null },
   uDeep: c(0.002, 0.024, 0.075), uMid: c(0.004, 0.098, 0.2), uLight: c(0.075, 0.42, 0.54), uTint: c(1, 1, 1),
 };
 export const MOODS = {
@@ -18,21 +18,23 @@ export const MOODS = {
   rex:   { deep: [0.002, 0.024, 0.075], mid: [0.004, 0.098, 0.2], light: [0.075, 0.42, 0.54], tint: [1.05, 0.68, 0.5], den: 1, sun: 0.8 },
   meg:   { deep: [0.004, 0.01, 0.05], mid: [0.01, 0.055, 0.15], light: [0.07, 0.3, 0.52], tint: [0.7, 0.75, 0.95], den: 0.85, sun: 0.5 },
   sunset: { deep: [0.004, 0.012, 0.06], mid: [0.03, 0.05, 0.16], light: [0.25, 0.25, 0.42], tint: [1.02, 0.5, 0.52], den: 0.9, sun: 0.6 },
-  cave:  { deep: [0.002, 0.02, 0.06], mid: [0.004, 0.07, 0.15], light: [0.06, 0.3, 0.4], tint: [0.42, 0.5, 0.62], den: 1, sun: 0.34 },
-  sea:   { deep: [0.001, 0.008, 0.03], mid: [0.003, 0.03, 0.075], light: [0.02, 0.15, 0.2], tint: [0.5, 0.6, 0.7], den: 1.25, sun: 0.3 },
+  cave:  { dim: 0, deep: [0.002, 0.02, 0.06], mid: [0.004, 0.07, 0.15], light: [0.06, 0.3, 0.4], tint: [0.42, 0.5, 0.62], den: 1, sun: 0.34 },
+  sea:   { dim: 0, deep: [0.001, 0.008, 0.03], mid: [0.003, 0.03, 0.075], light: [0.02, 0.15, 0.2], tint: [0.5, 0.6, 0.7], den: 1.25, sun: 0.3 },
   fire:  { deep: [0.004, 0.02, 0.05], mid: [0.01, 0.08, 0.13], light: [0.1, 0.36, 0.4], tint: [1.12, 0.64, 0.5], den: 1, sun: 0.85 },
   city:  { deep: [0.004, 0.016, 0.07], mid: [0.008, 0.08, 0.2], light: [0.08, 0.42, 0.62], tint: [0.88, 0.92, 1.05], den: 0.6, sun: 0.9 },
-  gloom: { deep: [0.002, 0.007, 0.034], mid: [0.004, 0.03, 0.085], light: [0.03, 0.17, 0.28], tint: [0.26, 0.34, 0.62], den: 1.15, sun: 0.1 },
+  gloom: { dim: .3, deep: [0.002, 0.007, 0.034], mid: [0.004, 0.03, 0.085], light: [0.03, 0.17, 0.28], tint: [0.26, 0.34, 0.62], den: 1.15, sun: 0.1 },
   party: { deep: [0.0, 0.04, 0.1], mid: [0.01, 0.15, 0.25], light: [0.2, 0.6, 0.6], tint: [1.1, 1, 0.92], den: 0.8, sun: 1.1 },
 };
+// What the night and the low sun do to a mood
+const DARK = { deep: [.5, .5, .6], mid: [.3, .34, .5], light: [.22, .34, .55], tint: [.2, .3, .56], sun: .36 }, LOW = { deep: [1, 1, 1], mid: [1, .8, .8], light: [1.1, .75, .7], tint: [1.08, .56, .44], sun: .75 };
 export const light = { sun: 1 };
 let mood = MOODS.day;
 export const setMood = (n) => { mood = MOODS[n]; };
 const tmp = new THREE.Color();
-export function updateMood(dt) {
-  const k = 1 - Math.exp(-dt * 0.9);
-  for (const [u, m] of [['uDeep', 'deep'], ['uMid', 'mid'], ['uLight', 'light'], ['uTint', 'tint']]) U[u].value.lerp(tmp.setRGB(...mood[m]), k);
-  light.sun += (mood.sun - light.sun) * k; U.uDen.value += (mood.den - U.uDen.value) * k;
+export function updateMood(dt, dark = 0, low = 0, gone = 0) { // dark: how much it is night. low: how low the sun is. gone: 1 when neither the sun nor the moon is up
+  const k = 1 - Math.exp(-dt * 0.9), q = mood.dim ?? 1, mix = (m, i) => (1 + (DARK[m][i] - 1) * dark * q) * (1 + (LOW[m][i] - 1) * low * q); U.uNight.value += (dark - U.uNight.value) * (1 - Math.exp(-dt * 2));
+  for (const [u, m] of [['uDeep', 'deep'], ['uMid', 'mid'], ['uLight', 'light'], ['uTint', 'tint']]) U[u].value.lerp(tmp.setRGB(...mood[m].map((v, i) => v * mix(m, i))), k);
+  light.sun += (mood.sun * (1 + (DARK.sun - 1) * dark * q) * (1 + (LOW.sun - 1) * low * q) * (1 - gone * q * .75) - light.sun) * k; U.uDen.value += (mood.den - U.uDen.value) * k;
 }
 export const NOISE = /* glsl */`
 float h21(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
@@ -41,14 +43,15 @@ float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
 float fbm(vec2 p){return vn(p)*.5+vn(p*2.03+7.1)*.25+vn(p*4.1+3.7)*.125+vn(p*8.2)*.0625;}
 float cells(vec2 p){vec2 i=floor(p),f=fract(p);float m=9.,m2=9.;for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){vec2 g=vec2(x,y);vec2 o=vec2(h21(i+g),h21(i+g+17.3));float d=length(g+o-f);if(d<m){m2=m;m=d;}else m2=min(m2,d);}return m2-m;}`;
 export const WATER = /* glsl */`
-uniform float uTime,uDen;uniform sampler2D uCaus;uniform vec3 uSun,uDeep,uMid,uLight,uTint;
+uniform float uTime,uDen,uNight;uniform sampler2D uCaus;uniform vec3 uSun,uDeep,uMid,uLight,uTint;
 vec3 skyCol(vec3 d){
   float h=max(d.y,0.);
   vec3 c=mix(vec3(.74,.62,.5),vec3(.3,.55,.78),smoothstep(0.,.17,h));
   c=mix(c,vec3(.075,.25,.6),smoothstep(.12,.85,h));
   float s=max(dot(d,uSun),0.);
   c+=vec3(1.,.72,.4)*(pow(s,6.)*.22+pow(s,40.)*.35);
-  return c*uTint;
+  vec3 n=mix(vec3(.05,.105,.2),vec3(.007,.017,.055),smoothstep(0.,.55,h))+vec3(.3,.45,.8)*(pow(s,6.)*.08+pow(s,50.)*.2);
+  return mix(c*uTint,n,uNight);
 }
 vec3 waterCol(vec3 d,float y){
   float h=d.y*.5+.5;
@@ -119,12 +122,16 @@ const VW = 'varying vec3 vW;void main(){vW=(modelMatrix*vec4(position,1.)).xyz;g
 const WAVE = 'float wave(vec2 p){return fbm(p*.11+uTime*.13)*2.4+fbm(p*.3-uTime*.2)*.9+vn(p*1.1+uTime*.5)*.16;}';
 export function makeSurface(scene) {
   const sky = new THREE.Mesh(new THREE.SphereGeometry(700, 40, 24), shader({ side: THREE.BackSide, depthWrite: false, uniforms: U, vertexShader: VW,
-    fragmentShader: `${WATER}${NOISE}varying vec3 vW;void main(){vec3 d=normalize(vW-cameraPosition);
+    fragmentShader: `${WATER}${NOISE}varying vec3 vW;
+    float star(vec2 p,float cut){vec2 i=floor(p),f=fract(p)-.5;float h=h21(i);vec2 o=(vec2(h21(i+3.1),h21(i+7.7))-.5)*.6;return step(cut,h)*smoothstep(.13,.02,length(f-o))*(.35+.65*fract(h*91.))*(.7+.3*sin(uTime*(1.+3.*fract(h*37.))+h*40.));}
+    void main(){vec3 d=normalize(vW-cameraPosition);
       if(cameraPosition.y<0.){gl_FragColor=vec4(waterCol(d,cameraPosition.y),1.);return;}
       vec3 c=skyCol(d);float s=max(dot(d,uSun),0.);
+      if(uNight>.01&&d.y>0.){vec2 p=d.xz/(d.y+.45);float mw=smoothstep(.5,.0,abs(p.x*.8+p.y*.6-.1+fbm(p*2.)*.3)),up=smoothstep(.02,.3,d.y)*uNight;c+=vec3(.75,.88,1.2)*up*(star(p*46.,.86)*1.6+star(p*88.+9.,.8-.3*mw)*.8)+vec3(.09,.1,.2)*up*mw*fbm(p*5.+3.);}
       if(d.y>.01){vec2 p=d.xz/(d.y+.12);float n=fbm(p*1.1+uTime*.008),m=fbm(p*2.7+n*1.5-uTime*.012);float k=smoothstep(.42,.72,n*.75+m*.4)*smoothstep(.01,.16,d.y);
         float lit=fbm(p*1.1+uTime*.008+uSun.xz*.22);vec3 cl=mix(vec3(1.05,.93,.82),vec3(.55,.52,.6),smoothstep(-.05,.16,n-lit+.06))*uTint;c=mix(c,cl+vec3(1.,.7,.4)*pow(s,14.)*.5,k*.85);}
-      c+=vec3(1.,.86,.6)*(smoothstep(.9994,.9998,s)*24.+pow(s,500.)*3.);vec3 lo=mix(uMid,uLight,.42)*1.25;float gap=cameraPosition.y+d.y*650./max(max(abs(d.x),abs(d.z)),.001);lo=mix(lo,skyCol(normalize(vec3(d.x,.02,d.z)))*.92,.86*smoothstep(-cameraPosition.y*.15-.5,-cameraPosition.y*.03,gap));c=mix(c,lo,smoothstep(-.004,-.02,d.y));gl_FragColor=vec4(c,1.);}` })); // Below the horizon: the sea mesh ends 650 m away, so the gap between its edge and the horizon gets the haze colour of the far sea. Nearer down it is deep blue, because clear water at a beach shows it.
+      c+=vec3(1.,.86,.6)*(smoothstep(.9994,.9998,s)*24.+pow(s,500.)*3.)*(1.-uNight);
+      if(uNight>.01){float disc=smoothstep(.99895,.9991,s);vec3 q=(d-uSun)*30.;c=mix(c,vec3(1.5,1.6,1.7)*(.62+.6*smoothstep(.3,.6,fbm(q.xy*2.2+q.z*2.+6.))),disc*uNight);}vec3 lo=mix(uMid,uLight,.42)*1.25;float gap=cameraPosition.y+d.y*650./max(max(abs(d.x),abs(d.z)),.001);lo=mix(lo,skyCol(normalize(vec3(d.x,.02,d.z)))*.92,.86*smoothstep(-cameraPosition.y*.15-.5,-cameraPosition.y*.03,gap));c=mix(c,lo,smoothstep(-.004,-.02,d.y));gl_FragColor=vec4(c,1.);}` })); // Below the horizon: the sea mesh ends 650 m away, so the gap between its edge and the horizon gets the haze colour of the far sea. Nearer down it is deep blue, because clear water at a beach shows it.
   sky.renderOrder = -10; sky.frustumCulled = false;
   const plane = () => new THREE.PlaneGeometry(1300, 1300).rotateX(-Math.PI / 2);
   // From below: a Snell window, with total reflection outside it.
@@ -143,10 +150,10 @@ export function makeSurface(scene) {
       vec2 rp=texture(uTN,vec3(p*.11+uTime*vec2(.012,.02),6.)).xy+texture(uTN,vec3(p.yx*.23-uTime*vec2(.022,.013),6.)).xy-1.;n=normalize(n+vec3(rp.x,0.,rp.y)*.42/(1.+D*.02));
       vec2 u=mapUv(p);float inb=step(0.,u.x)*step(u.x,1.)*step(0.,u.y)*step(u.y,1.);float dep=mix(40.,max(-texture2D(uH,u).r,0.),inb);
       float f=.02+.98*pow(1.-max(dot(n,-v),0.),5.);vec3 r=reflect(v,n);r.y=abs(r.y);
-      vec3 col=skyCol(r)*f;float s=max(dot(r,uSun),0.);col+=vec3(1.,.82,.55)*(pow(s,420.)*22.+pow(s,60.)*.35);
+      vec3 col=skyCol(r)*f;float s=max(dot(r,uSun),0.);col+=mix(vec3(1.,.82,.55),vec3(.22,.28,.36),uNight)*(pow(s,420.)*22.+pow(s,60.)*.35);
       f*=.8;float a=f;float deep=max(smoothstep(1.5,16.,dep)*.94,smoothstep(.6,3.,dep)*(1.-exp(-dep/max(-v.y,.02)*.16)));vec3 body=mix(uLight*.55+uMid,uDeep*2.5,smoothstep(8.,34.,dep))+uLight*.16*smoothstep(1.2,2.3,h);float gz=smoothstep(.4,.14,-v.y);body=mix(body,mix(vec3(.44,.5,.38)*uTint,uLight*.95+uMid*.6,smoothstep(.1,1.6,dep)),gz*smoothstep(5.,.6,dep));deep=max(deep,gz*smoothstep(.1,.7,dep));col+=body*deep*(1.-f);a=mix(f,1.,deep);
       float w1=sin(dep*5.2-uTime*1.5+vn(p*.25)*5.),nz=fbm(p*.9+vec2(uTime*.12,0.)),fo=smoothstep(1.5,.0,dep)*smoothstep(.15,.95,w1*.5+nz)+smoothstep(.3,.02,dep)*.8;float sh=smoothstep(.0,.16,dep+(fbm(p*1.7+vec2(0.,uTime*.1))-.62)*.16);fo=clamp(fo*(.45+nz),0.,1.)*sh;a*=mix(sh,1.,smoothstep(.1,.3,dep));col*=mix(sh,1.,smoothstep(.1,.3,dep));
-      col=mix(col,vec3(.95,.95,.9)*uTint,fo);a=mix(a,1.,fo);
+      col=mix(col,vec3(.95,.95,.9)*uTint,fo);a=mix(a,1.,fo);if(uNight>.01){float gl=smoothstep(.55,.75,fbm(p*.13+uTime*.02))*smoothstep(.5,.8,vn(p*2.4+uTime*.4))*smoothstep(14.,1.,dep);col+=vec3(.03,.55,.95)*uNight*(fo*.5+gl*.35);} /* tiny living things light up where the water moves */
       vec3 fg=skyCol(normalize(vec3(v.x,.02,v.z)))*.92;float T=exp(-D*.003);gl_FragColor=vec4(mix(fg*a,col,T),a);}` }));
   above.renderOrder = 2; scene.add(sky, below, above);
   return { sky, update(p) { above.visible = p.y >= 0; below.visible = p.y < 0; for (const m of [above, below]) m.position.set(p.x, 0, p.z); } };

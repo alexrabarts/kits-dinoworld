@@ -1,6 +1,6 @@
 // Moves a saved game to another place. An iPad keeps the game on the Home Screen apart from the one in Safari, so a player who adds the icon later would start again.
 // The game becomes one line of text that the player copies on one side and pastes on the other. Nothing goes to a server.
-const HEAD = 'KITS-DINOWORLD:', KEYS = ['v', 'xp', 'zapped', 'rode', 'device', 'called', 'tech', 'lasers', 'goal', 'eggs', 'friends', 'fed', 'kinds', 'more', 'kids'];
+const HEAD = 'KITS-DINOWORLD:', KEYS = ['v', 'xp', 'zapped', 'rode', 'device', 'called', 'tech', 'lasers', 'goal', 'eggs', 'friends', 'fed', 'kinds', 'more', 'kids', 'clock'];
 export function toText(d) { return HEAD + btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(d)))); }
 // The text can come from anywhere, so only the known parts of a game are taken, and the caller checks them again.
 export function fromText(s) {

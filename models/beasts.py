@@ -7,6 +7,7 @@ import sys, pathlib; sys.path.insert(0, str(pathlib.Path(__file__).parent))
 from kit3d import *
 
 ALL = json.loads((ROOT / 'models' / 'species.json').read_text())
+NIGHT = ['shuvuuia', 'anurognathus', 'ophthalmosaurus']  # these have a file of their own, models/night.bin: just model beasts --night
 TAIL = 5
 GUM, CLAW = A(.42, .07, .08), A(.12, .1, .08)
 
@@ -153,12 +154,12 @@ class Animal:
 
 
 if __name__ == '__main__':
-    reset(); arg = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []; keys = [k for k in ALL if not ALL[k].get('shark')]; only = [a for a in arg if a in keys]; quick = '--quick' in arg; out = {}
+    reset(); arg = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []; night = '--night' in arg; keys = [k for k in ALL if not ALL[k].get('shark') and (k in NIGHT) == night]; only = [a for a in arg if a in keys]; quick = '--quick' in arg; out = {}
     for key in only or keys:
         a = Animal(key); j = a.build(); size = a.o['len']
         if not quick: shade([j], 32, size * .05)
         out[key] = j
-    if not only: save('beasts', out)
+    if not only: save('night' if night else 'beasts', out)
     if '--look' in arg:
         f = arg[arg.index('--look') + 1]
         for key, j in out.items(): L = ALL[key]['len'] * .62; y = float(np.percentile(j.p[:, 1], 50)); z = float((j.p[:, 2].max() + j.p[:, 2].min()) / 2); picture(f'{f}_{key}', [j], [((L * 1.5, y + L * .35, z + L * .9), (0, y, z), 42), ((L * .55, y + L * .5, j.p[:, 2].max() + L * .5), (0, y + L * .2, j.p[:, 2].max() - L * .15), 50)], (760, 520))

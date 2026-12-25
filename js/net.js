@@ -55,11 +55,13 @@ export class Net {
   // ---------- Talking ----------
   tell(d, skip = -1) { for (const [id, c] of this.conns) if (id !== skip && c.open) { if (d.t === 's' && c.dataChannel?.bufferedAmount > 65536) continue; c.send(d); } }
   push() { if (this.on && !this.merging) this.tell({ t: 'p', d: this.onEvent.pack() }); }
+  sleep(t) { if (this.on) this.tell({ t: 'z' }); } // both players go to sleep, or wake up, together
   restart() { if (this.on && !this.guest) for (const [id, c] of this.conns) if (c.open) c.send({ t: 'w', id, d: this.onEvent.pack(), o: this.owner }); }
   hear(from, d) { // `from` is the connection the message came through, which a sender cannot fake
     if (!d || typeof d !== 'object') return; const host = !this.guest, n = this.owner.length;
-    if (d.t === 's') { const id = host ? from : d.p; if (!int(id, MAX) || id === this.id) return; this.pose(id, d); if (host) this.tell({ t: 's', p: id, h: d.h, b: d.b, r: d.r, w: d.w }, from); }
+    if (d.t === 's') { if (!host && !this.g.night.nap) { const c = num(d.c, 0, 1e3); if (c !== null && Math.abs(c - this.g.night.t) > 1.5) this.g.night.set(c); } const id = host ? from : d.p; if (!int(id, MAX) || id === this.id) return; this.pose(id, d); if (host) this.tell({ t: 's', p: id, h: d.h, b: d.b, r: d.r, w: d.w }, from); }
     else if (d.t === 'p') { this.merging = true; try { this.onEvent.merge(d.d); } finally { this.merging = false; } if (host) this.tell({ t: 'p', d: this.onEvent.pack() }, from); }
+    else if (d.t === 'z') { const n = this.g.night; if (!n.nap && this.g.mode !== 'title') n.nap = .001; }
     else if (host && d.t === 'own' && int(d.i, n)) { const busy = this.riderOf(d.i), free = (busy < 0 || busy === from) && (this.owner[d.i] === 0 || this.owner[d.i] === from || d.r === 1); if (free) this.owner[d.i] = from; this.tell({ t: 'o', i: d.i, p: this.owner[d.i] }); }
     else if (host && d.t === 'free' && int(d.i, n) && this.owner[d.i] === from) { this.settle(d.i); this.tell({ t: 'o', i: d.i, p: 0 }); }
     else if (!host && d.t === 'o' && int(d.i, n) && int(d.p, MAX)) this.owner[d.i] = d.p;
@@ -106,7 +108,7 @@ export class Net {
     this.wait -= dt; if (this.wait > 0 || g.mode === 'title') return; this.wait = RATE; const m = g.mount, mode = m === g.robo ? 6 : m === g.ship ? 5 : m && g.pillion ? 7 : m ? 4 : g.swim ? 3 : g.air ? 2 : g.speed > .4 ? 1 : 0, live = g.mode === 'play';
     const q = g.robo, lead = q.state !== 'away' && q.state !== 'drop' && (m === q || (!this.guest && ![...this.mates.values()].some((x) => x.mode === 'robot')));
     const f = g.duel, air = AIR.indexOf(f.state), fly = air >= 0 && f.lead();
-    this.tell({ t: 's', p: this.id, ...(fly ? { w: [r2(f.pos.x), r2(f.pos.y), r2(f.pos.z), r2(wrap(f.yaw)), r2(f.pitch), r2(f.roll), r2(f.speed), air] } : {}), ...(lead ? { r: [r2(q.pos.x), r2(q.pos.y), r2(q.pos.z), r2(wrap(q.yaw)), r2(q.speed)] } : {}), h: [r2(g.pos.x), r2(g.pos.y), r2(g.pos.z), r2(g.yaw), r2(g.pitch), live ? r2(g.speed) : 0, r2(clamp(g.turn, -1, 1)), mode, m ? g.beasts.indexOf(m) : -1, g.buck.on ? 2 : g.zapT > 0 ? 1 : g.hero.spin > 0 ? 3 : 0, g.cries || 0],
+    this.tell({ t: 's', p: this.id, ...(this.guest ? {} : { c: r2(g.night.t) }), ...(fly ? { w: [r2(f.pos.x), r2(f.pos.y), r2(f.pos.z), r2(wrap(f.yaw)), r2(f.pitch), r2(f.roll), r2(f.speed), air] } : {}), ...(lead ? { r: [r2(q.pos.x), r2(q.pos.y), r2(q.pos.z), r2(wrap(q.yaw)), r2(q.speed)] } : {}), h: [r2(g.pos.x), r2(g.pos.y), r2(g.pos.z), r2(g.yaw), r2(g.pitch), live ? r2(g.speed) : 0, r2(clamp(g.turn, -1, 1)), mode, m ? g.beasts.indexOf(m) : -1, g.buck.on ? 2 : g.zapT > 0 ? 1 : g.hero.spin > 0 ? 3 : 0, g.cries || 0],
       b: g.beasts.flatMap((b, i) => (this.owner[i] !== this.id ? [] : [[i, r2(b.pos.x), r2(b.pos.y), r2(b.pos.z), r2(wrap(b.yaw)), r2(clamp(b.pitch, -1.5, 1.5)), r2(b.speed), Math.max(0, STATES.indexOf(b.state)), b.happy > 0 ? 1 : 0]])) });
   }
   nearest() { let best = null, d = 1e9; for (const m of this.mates.values()) if (!m.fresh) { const k = m.pos.distanceTo(this.g.pos); if (k < d) { d = k; best = m; } } return best; }

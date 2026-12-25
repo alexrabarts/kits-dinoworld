@@ -1,12 +1,12 @@
 // The camera. On foot or in the water the player looks through it, and drags to aim. On an animal the view stays the same, so the player can steer.
 // A picture gets up to three stars: one for the animal, one for a big animal in the middle, and one for its face or for something that it does.
 // The best picture of each animal goes in the dino book. Pictures stay on this device.
-import { BABY, KEYS, SPECIES } from './beasts.js';
+import { BABY, KEYS, OWLS, SPECIES } from './beasts.js';
 import { canvas } from './gfx.js';
 import { V, clamp } from './geo.js';
 
 const $ = (id) => document.getElementById(id), KEEP = 'kits-dinoworld-photos', W = 480, H = 300, t1 = V(), t2 = V(), t3 = V();
-const KINDS = [...KEYS, BABY], STAR = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2 3 6.700 7.300.800-5.400 5 1.500 7.200L12 18l-6.400 3.700 1.500-7.200-5.400-5L9 8.700z"/></svg>';
+const KINDS = [...KEYS, BABY, ...OWLS], STAR = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2 3 6.700 7.300.800-5.400 5 1.500 7.200L12 18l-6.400 3.700 1.500-7.200-5.400-5L9 8.700z"/></svg>';
 const real = (q) => q && Number.isInteger(q.s) && q.s > 0 && q.s < 4 && typeof q.d === 'string' && /^data:image\/jpeg;base64,[\w+/=]+$/.test(q.d);
 export const stars = (n) => { const e = document.createElement('span'); e.className = 'stars'; e.setAttribute('role', 'img'); e.setAttribute('aria-label', `${n} of 3 stars`); e.innerHTML = STAR.repeat(3); [...e.children].forEach((s, i) => s.classList.toggle('on', i < n)); return e; };
 
@@ -33,7 +33,7 @@ export class Photo {
   zoom(k) { this.fov = clamp(this.fov * k, 16, 65); }
   view(cam, at, to) { const g = this.g; at.copy(g.pos); at.y += g.swim ? .35 : 1.35; if (g.swim && at.y > -.25) at.y = g.pos.y < -.8 ? -.25 : .3; to.set(at.x + Math.sin(this.yaw) * Math.cos(this.pitch), at.y + Math.sin(this.pitch), at.z + Math.cos(this.yaw) * Math.cos(this.pitch)); }
   // ---------- What is in the picture ----------
-  things() { const g = this.g; return [...g.beasts.filter((b) => b.root.visible && b.state !== 'dead').map((b) => ({ b, id: b.key, name: b.o.name })), ...g.camp.kids.filter((c) => c.b.root.visible).map((c) => ({ b: c.b, id: `kid:${c.key}`, name: c.name, c }))]; }
+  things() { const g = this.g; return [...g.beasts.filter((b) => b.root.visible && b.state !== 'dead').map((b) => ({ b, id: b.key, name: b.o.name })), ...g.night.list.filter((b) => b.root.visible).map((b) => ({ b, id: b.key, name: b.o.name })), ...g.camp.kids.filter((c) => c.b.root.visible).map((c) => ({ b: c.b, id: `kid:${c.key}`, name: c.name, c }))]; }
   find() { // the best animal in the frame, with its stars
     const g = this.g, cam = g.cam, w = g.world, wide = Math.tan(cam.fov * Math.PI / 360), under = cam.position.y < 0; let best = null, top = .02; cam.updateMatrixWorld();
     for (const q of this.things()) { const b = q.b, land = b.o.kind === 'land' || b.low; t1.copy(b.pos); if (land) t1.y += b.top * .5; const L = t1.distanceTo(cam.position); if (L > 120 || (b.pos.y < -b.rad - .3) !== under && !(b.o.kind === 'sea' && b.pos.y > -2.5)) continue;

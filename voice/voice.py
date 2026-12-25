@@ -18,7 +18,8 @@ VOICE, SPEED = os.environ.get("VOICE", "bf_emma"), 0.94
 SAY = {  # the sounds of names that the model reads wrongly
     "Parasaurolophus": "pˌaɹəsɔːɹˈɒləfəs", "Pachycephalosaurus": "pˌakɪsˌɛfələsˈɔːɹəs", "Alamosaurus": "ˌaləməsˈɔːɹəs", "Velociraptor": "vəlˈɒsɪɹˌaptə",
     "Tyrannosaurus rex": "tɪɹˌanəsˈɔːɹəs ɹˈɛks", "T. rex": "tˈiː ɹˈɛks", "Carnotaurus": "kˌɑːnəʊtˈɔːɹəs", "Quetzalcoatlus": "kˌɛtsəlkəʊˈatləs", "Archelon": "ˈɑːkɪlˌɒn",
-    "Xiphactinus": "zɪfˈaktɪnəs", "Mosasaurus": "mˌəʊzəsˈɔːɹəs", "Cretoxyrhina": "kɹɪtˌɒksiɹˈaɪnə", "Kitosaurus": "kˌɪtəʊsˈɔːɹəs"}
+    "Xiphactinus": "zɪfˈaktɪnəs", "Mosasaurus": "mˌəʊzəsˈɔːɹəs", "Cretoxyrhina": "kɹɪtˌɒksiɹˈaɪnə", "Kitosaurus": "kˌɪtəʊsˈɔːɹəs",
+    "Shuvuuia": "ʃuːvˈuːiə", "Anurognathus": "ˌanjʊɹˈɒɡnəθəs", "Ophthalmosaurus": "ɒfθˌalməsˈɔːɹəs"}
 TAKE = {  # speed and last mark for short lines that were hard to understand. A speech recogniser picked these takes
     "now zap its chest": (1.08, "!"), "climb on": (0.94, ","), "stop thief": (1.08, "!"), "you escaped": (1.08, ","), "crystal": (1.08, ","), "toot toot": (1.08, ","), "bonk": (1.08, "."), "whoosh": (1.08, "."), "the whirlpool stopped": (0.8, "."), "roar": (0.8, "!"), "what big claws": (1.08, "."), "crash": (1.08, "."), "star stone": (1.08, "!"), "oh no": (1.08, "."), "oi": (1.08, "."), "hot": (1.08, "!"), "egg": (1.08, "."), "pop": (0.8, "!"), "zap": (0.94, "."), "ouch": (1.08, ","), "ow ow ow": (1.08, ","), "it can toot a magic song": (0.8, "."), "carnotaurus": (1.08, "."), "level 6": (1.08, ","), "1": (1.08, "!")}
 WORDS = {"1": "One!", "2": "Two!", "3": "Three!", "4": "Four!", "CRASH!": "Crash!"}

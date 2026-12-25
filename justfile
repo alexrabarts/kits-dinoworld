@@ -12,9 +12,9 @@ test:
     node voice/lines.mjs --check
     python3 stamp.py --check
 
-# Build a model with Blender: `just model boy`, `just model girl`, `just model beasts` or `just model folk`. Then run `just stamp`
-model name:
-    /Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup -P models/{{name}}.py
+# Build a model with Blender: `just model boy`, `just model girl`, `just model beasts` or `just model folk`. `just model beasts --night` builds the night animals. Then run `just stamp`
+model name *args:
+    /Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup -P models/{{name}}.py -- {{args}}
 
 # Record the voice again after a change to spoken text. Then run `just stamp`
 voice:
