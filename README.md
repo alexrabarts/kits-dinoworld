@@ -13,7 +13,8 @@ Play online at https://alexrabarts.github.io/kits-dinoworld/, or run `just run` 
 | Zoom | Pinch | Mouse wheel | |
 | Jump, or go fast when riding or swimming | Jump / Fast button | Space or Shift | A |
 | Swim or fly up and down | Up and Down buttons, or the stick | Up and down keys | Left stick |
-| Feed, ride, use | Tap, or the action button | E | Y |
+| Ride, use | Tap, or the action button | E | Y |
+| Throw food | Hold the action button or the mouth, let go on green | Hold E, let go on green | Hold Y, let go on green |
 | Get off | Get off button | Q | B |
 | Make the animal roar, toot or squawk | Yellow button | R | Left shoulder |
 | Zap | Zap button | F or click | X |
@@ -29,9 +30,20 @@ Both players can ride one animal. The first one steers. The second one presses *
 
 There are no names and no chat. The two devices connect directly to each other, so each can see the other's IP address. The public [PeerJS](https://peerjs.com) service introduces them, and nothing contacts it until someone starts or joins a game. Some school, office and mobile networks block direct connections; the same home Wi-Fi is the safest choice.
 
+## Making friends
+
+Stand near an animal and it turns to face you. Hold the button to aim. A ring marks its mouth, and turns green when the mouth is open and the aim is right. Let go then. Slide your finger to move the aim.
+
+- A catch fills one heart. A miss is not a failure: the animal eats the food from the ground, for half a heart.
+- Each kind has a favourite food, which counts double. Ferns, melons, fish and meat lie near the animals, and you can carry six of each.
+- The second animal of a kind trusts you twice as fast.
+- Some animals are different. A Velociraptor runs around you and leaps for the food. An Alamosaurus must lower its head first. T. rex roars as it opens its mouth.
+
+Eggs hatch too. At 3, 9, 16, 24 and 32 eggs a baby comes out and follows you: Triceratops, Parasaurolophus, Velociraptor, Ankylosaurus and T. rex. Babies fetch favourite foods.
+
 ## The story
 
-1. Find eggs, then feed a Triceratops to make a friend. At level 2 you can ride your friends.
+1. Find eggs, then throw food to a Triceratops to make a friend. At level 2 you can ride your friends.
 2. Find the alien device in the old temple and call the mother ship.
 3. Follow its light beams to five pieces of alien technology, in the jungle and under the sea. They give every friend lasers.
 4. Zap space rocks.
@@ -78,6 +90,7 @@ Animals become ready to be friends one kind at a time, as the story needs them. 
 - `js/textures.js`: grass, forest floor, sand, rock, bark, scales, ripples and leaves, all drawn on the GPU at the start. There are no image files.
 - `js/post.js`: light shafts, sun rays, ambient occlusion, bloom and the colour grade.
 - `js/beasts.js`: the animals. `SPECIES` holds their shape, colours, size, behaviour and facts.
+- `js/feed.js`: throwing food, the ring, favourite foods, and the babies from the eggs.
 - `js/map.js`: the shape of the whole map: ground height, caves, limits, lava and the way from place to place. It draws nothing.
 - `js/caverns.js`: the inside of the caves and their mouths.
 - `js/journey.js`: the fire temple, the volcano shrine, the sunken city, the star stones and the star gate. `g.trip` holds one bit for each step.
@@ -107,7 +120,7 @@ Run `just stamp` after a change to a script or style file. It puts file versions
 
 `models/voice.bin` holds one recording of each sentence that the game can say. The voice is made on your own computer by [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) (Apache 2.0); the game sends no text to any service. A line with no recording uses the browser's own voice.
 
-After a change to spoken text, run `just voice`, then `just stamp`. It needs macOS, Node and uv, and downloads the model (350 MB) the first time. `just test` fails when a sentence has no recording. `voice/voice.py` sets the voice, the speed and the sounds of the dinosaur names. To try another voice: `VOICE=bm_george just voice`.
+After a change to spoken text, run `just voice`, then `just stamp`. It records only the new sentences; `ALL=1 just voice` records everything again, which a change to the speed or the sounds of names needs. It needs macOS, Node and uv, and downloads the model (350 MB) the first time. `just test` fails when a sentence has no recording. `voice/voice.py` sets the voice, the speed and the sounds of the dinosaur names. To try another voice: `VOICE=bm_george just voice`.
 
 ## Models
 

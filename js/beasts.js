@@ -143,7 +143,7 @@ function models(key) {
 
 export class Beast {
   constructor(scene, key, pos, i = 0) {
-    const o = this.o = SPECIES[key]; this.key = key; this.k = o.k || 1; this.root = new THREE.Group(); this.root.scale.setScalar(this.k); scene.add(this.root); this.scene = scene; this.pos = pos.clone(); this.homeP = pos.clone(); this.yaw = i * 2.1; this.pitch = 0; this.roll = 0; this.speed = 0; this.ph = i * 1.7; this.friend = false; this.fed = 0; this.need = o.feeds; this.state = 'roam'; this.t = 0; this.turn = i * 3; this.to = pos.clone(); this.dir = V(0, 0, 1); this.mouth = V(); this.happy = 0; this.open = 0; this.look = 0; this.rad = o.rad * (o.shark ? 1 : this.k); this.sleep = 0; this.lift = 0;
+    const o = this.o = SPECIES[key]; this.key = key; this.k = o.k || 1; this.root = new THREE.Group(); this.root.scale.setScalar(this.k); scene.add(this.root); this.scene = scene; this.pos = pos.clone(); this.homeP = pos.clone(); this.yaw = i * 2.1; this.pitch = 0; this.roll = 0; this.speed = 0; this.ph = i * 1.7; this.friend = false; this.fed = 0; this.need = o.all ? o.feeds : 8 + o.feeds * 2; this.woo = this.wooed = this.gape = this.wait = this.chew = this.peck = this.leap = 0; this.state = 'roam'; this.t = 0; this.turn = i * 3; this.to = pos.clone(); this.dir = V(0, 0, 1); this.mouth = V(); this.happy = 0; this.open = 0; this.look = 0; this.rad = o.rad * (o.shark ? 1 : this.k); this.sleep = 0; this.lift = 0;
     this.u = { ...(this.see = fadeU()), uHappy: { value: 0 }, uHit: { value: 0 }, uS: { value: 3.4 / Math.max(.25, this.rad) } };
     if (o.shark) { this.sh = new Shark(o.shark, this.see); this.sh.root.scale.set(o.len * (o.wide || 1), o.len * (o.wide ? 1.12 : 1), o.len); this.root.add(this.sh.root); }
     else {
@@ -155,7 +155,7 @@ export class Beast {
         emis: 'if(uHappy+uHit>.01){float rm=pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),2.2);totalEmissiveRadiance+=vec3(1.,.62,.18)*uHappy*(.02+rm*.9)+vec3(1.,.3,.03)*uHit*(.04+rm*.9)*(1.+.6*sin(uTime*9.));}' /* light on the outline only, so the skin keeps its pattern */ });
       const M = mat(), add = (g, p) => { const x = new THREE.Mesh(g, M); x.castShadow = x.receiveShadow = true; p.add(x); return x; };
       const bones = this.bones = m.bones.map((b) => { const x = new THREE.Bone(); x.position.set(...b.at); x.rotation.x = b.a; return x; }); m.bones.forEach((b, i) => (b.p < 0 ? this.root : bones[b.p]).add(bones[i])); this.bod = bones[0];
-      const skin = this.skin = new THREE.SkinnedMesh(m.geo, M); skin.castShadow = skin.receiveShadow = true; this.root.add(skin); this.root.updateMatrixWorld(true); skin.bind(new THREE.Skeleton(bones), skin.matrixWorld); skin.boundingSphere = m.geo.boundingSphere.clone();
+      const skin = this.skin = new THREE.SkinnedMesh(m.geo, M); skin.castShadow = skin.receiveShadow = true; this.root.add(skin); this.root.updateMatrixWorld(true); skin.bind(new THREE.Skeleton(bones), skin.matrixWorld); skin.boundingSphere = m.geo.boundingSphere.clone(); { const N = o.neck, K = N.keys; this.jawAt = bones[m.neck[2]].worldToLocal(this.root.localToWorld(V(0, N.at[0] + K[K.length - 2][1] - K[K.length - 2][3] * .3, N.at[1] + K[K.length - 1][0] * .86))); }
       this.tail = m.tail.map((i) => bones[i]); this.neck = m.neck.map((i) => bones[i]); if (o.jaw) this.jaw = bones[bones.length - 1]; this.legs = m.legs.map((g) => ({ ...g, gs: g.b.map((i) => bones[i]) }));
       const walk = this.walk = this.legs.filter((l) => !l.arm), four = walk.length > 2; if (walk.length) { const H = walk.reduce((a, l) => a + l.H, 0) / walk.length; this.H = H; this.gait = new Gait(walk.map((l) => { const back = l.z === Math.min(...walk.map((q) => q.z)), side = l.x > 0 ? .5 : 0; return { x: l.x, z: l.z + (four ? 0 : H * .06), walk: side + (back ? 0 : .75), run: side + (back ? 0 : .5) }; }), H, four ? { long: .8, short: .3, lift: [.1, .2], out: .04, push: [.5, .7] } : { long: 1, short: .4, lift: [.13, .24], out: .05, push: [.6, .85] }); this.gait.ph = i * .37 % 1; }
       this.flips = m.flips.map((f) => { const p = new THREE.Group(); p.position.copy(f.at); this.bod.add(p); add(f.g, p); return { p, s: f.s, z: f.at.z }; });
@@ -166,6 +166,15 @@ export class Beast {
   }
   get top() { return this.o.shark ? this.o.len * .27 : (this.o.neck.at[0] + Math.max(...this.o.neck.keys.map((k) => k[1] + k[3]))) * this.k; }
   get head() { return this.mouth; }
+  maw(out) { if (this.sh) return this.sh.root.localToWorld(out.set(0, -.035, .4)); const n = this.neck[2]; n.updateWorldMatrix(true, false); return n.localToWorld(out.copy(this.jawAt)); } // where the mouth is now, with the neck as it moves
+  // While the hero offers food, the mouth opens and shuts and the head moves. Each kind has its own way to do it.
+  lure(dt, g, open) {
+    this.woo -= dt; this.wait -= dt; this.chew = Math.max(0, this.chew - dt); this.peck = Math.max(0, this.peck - dt); this.wooed += ((this.woo > 0 ? 1 : 0) - this.wooed) * damp(4, dt); if (this.wooed < .01) { this.gape = this.sway = this.bow = 0; return open; }
+    const [cyc, wide, slow, far] = LURE[this.key] || (this.o.hunt ? [2.5, .52, 3.6, 1.2] : [2.9, .56, 4.4, 1]), T = (g.time || 0) + this.homeP.x + 1e3, p = T % cyc / cyc, up = smooth(0, .1, p) * smooth(wide + .1, wide, p); let gape = this.wait > 0 ? 1 : this.chew > 0 ? 0 : up;
+    const len = this.sh || !this.o.neck ? this.o.len * .42 : (this.o.neck.keys.at(-1)[0] + .4) * this.k, r = clamp(.42 + this.rad * .35, .5, 1.25); this.sway = Math.sin(T * TAU / slow) * Math.min(.75, r * 1.15 * far / len) * this.wooed; this.bow = 0;
+    if (this.key === 'alamosaurus') { const q = T % 8 / 8, low = smooth(0, .16, q) * smooth(.74, .6, q); this.bow = low * this.wooed; if (low < .9 && this.wait <= 0) gape = 0; } // its head comes down, and only then can a throw from the ground reach it
+    if (this.key === 'trex' && p < this.was && this.chew <= 0) { g.audio.roar(.6); g.shake(.12); } this.was = p; this.gape += (gape - this.gape) * damp(14, dt); return lerp(open, this.chew > 0 ? Math.abs(Math.sin(this.chew * 11)) * .45 : gape, this.wooed);
+  }
   dist(p) { a1.copy(p).sub(this.pos); if (this.o.kind === 'land') a1.y = Math.max(0, Math.abs(a1.y) - this.top); const L = this.o.len * .3, k = clamp(a1.dot(this.dir), -L, L); return a1.addScaledVector(this.dir, -k).length() - this.rad; }
   // Is a point inside the body? Used to keep the camera out.
   holds(p, m, l = .28) { const L = this.o.len * this.k * l; a1.copy(p).sub(this.pos); if (this.o.kind === 'land') a1.y = Math.max(0, a1.y - this.o.ride[0] * this.k); return a1.addScaledVector(this.dir, -clamp(a1.dot(this.dir), -L, L)).length() < this.rad + m; }
@@ -188,7 +197,7 @@ export class Beast {
     const w = g.world, away = g.pos.distanceTo(this.pos), high = g.pos.y > Math.max(w.height(g.pos.x, g.pos.z), 0) + 3 || g.pos.y < -1; this.t += dt; if (away > 75) { this.pos.set(g.pos.x - Math.sin(g.yaw) * 14, g.pos.y + 1, g.pos.z - Math.cos(g.yaw) * 14); }
     const foot = !g.mount, sx = -Math.cos(g.cyaw), sz = Math.sin(g.cyaw), rx = this.pos.x - g.pos.x, rz = this.pos.z - g.pos.z, l = rx * sx + rz * sz, back = -(rx * Math.sin(g.cyaw) + rz * Math.cos(g.cyaw)), clear = .9 + 3.1 * this.k, side = l < 0 ? -1 : 1;
     if (foot && back > -2 && back < 12 && Math.abs(l) < clear) { const q = side * Math.min(clear - Math.abs(l), 5 * dt); this.pos.x += sx * q; this.pos.z += sz * q; } // never between the camera and the hero
-    const gap = foot ? 2.2 : 5.5 + g.mount.rad * 2.5; a2.copy(g.pos); if (foot) { a2.x += sx * side * (clear + .5); a2.z += sz * side * (clear + .5); } const off = foot ? Math.hypot(a2.x - this.pos.x, a2.z - this.pos.z) : away; if (g.mount) { a2.x -= Math.cos(g.yaw) * (4 + g.mount.rad * 2); a2.z += Math.sin(g.yaw) * (4 + g.mount.rad * 2); } this.steer(a2, this.happy > 0 || off < gap ? 0 : Math.min(30, 3 + (off - gap) * 1.7), 3.2, dt); if (off < gap) this.pitch *= Math.exp(-dt * 5);
+    const gap = foot ? 2.2 : 5.5 + g.mount.rad * 2.5; a2.copy(g.pos); if (foot) { a2.x += sx * side * (clear + .5); a2.z += sz * side * (clear + .5); } const off = foot ? Math.hypot(a2.x - this.pos.x, a2.z - this.pos.z) : away; if (g.mount) { a2.x -= Math.cos(g.yaw) * (4 + g.mount.rad * 2); a2.z += Math.sin(g.yaw) * (4 + g.mount.rad * 2); } if (this.woo > 0) this.steer(g.pos, 0, 2, dt); else this.steer(a2, this.happy > 0 || off < gap ? 0 : Math.min(30, 3 + (off - gap) * 1.7), 3.2, dt); if (off < gap) this.pitch *= Math.exp(-dt * 5);
     if (!high) { this.pitch *= Math.exp(-dt * 6); this.pos.y += (Math.max(w.height(this.pos.x, this.pos.z), -.5) - this.pos.y) * damp(4, dt); } this.move(dt, g); this.pose(dt, g, this.happy > 0 ? .5 : 0, away < 9 ? 1 : 0);
   }
   update(dt, g) { // AI for an animal that nobody is riding
@@ -200,6 +209,9 @@ export class Beast {
     if (calm && !['roam', 'follow'].includes(this.state)) this.set('roam');
     switch (this.state) {
       case 'roam': {
+        if (this.woo > 0 && calm && !this.friend) { // it wants the food: it stops and turns to the hero
+          look = 1; if (o.kind === 'air') { const q = Math.atan2(this.pos.x - g.pos.x, this.pos.z - g.pos.z); a2.set(g.pos.x + Math.sin(q) * 6.5, g.pos.y + 2.2, g.pos.z + Math.cos(q) * 6.5); const L = a2.distanceTo(this.pos); if (L > 1.2) { this.steer(a2, 0, 0, dt); this.speed *= Math.exp(-dt * 5); this.pos.lerp(a2, damp(1.3, dt)); } }
+          this.steer(g.pos, 0, land ? 1.5 : 1.3, dt); if (!land) this.pitch *= Math.exp(-dt * 3); break; }
         if (o.kind === 'air' && g.ready?.(this.key) && g.mode === 'play' && !g.swim && !g.mount && this.happy <= 0 && Math.hypot(g.pos.x - this.pos.x, g.pos.z - this.pos.z) < 18) { a2.set(g.pos.x + Math.sin(this.ph) * 3, g.pos.y + 1.9, g.pos.z + Math.cos(this.ph) * 3); const L = this.steer(a2, 1, 2, dt); this.speed = Math.min(6, L * .9); look = 1; break; }
         if (this.happy > 0) { this.speed *= Math.exp(-dt * 6); look = 1; open = Math.max(0, Math.sin(this.happy * 5)) * .8; break; }
         if (this.friend && o.follow && land && !g.swim && !g.mount && h > 3 && h < 40) { this.steer(g.pos, h > 8 ? 9 : 5, 3, dt); break; }
@@ -210,7 +222,9 @@ export class Beast {
       case 'stalk': open = .3; this.steer(g.pos, o.lunge * .42, 2, dt); if (h < o.lunge * .5 + 1) { this.set('aim'); g.audio.roar(o.roar); if (o.boss) g.shake(.6); } if (!same || h > o.hunt * 1.8 || (o.boss && g.pos.distanceTo(this.homeP) > o.hunt * 2)) { this.sleep = 4; this.to.copy(this.homeP); this.set('roam'); } break;
       case 'aim': open = 1; this.steer(g.pos, 0, 3.2, dt); if (this.t > (o.boss ? 1.15 : .85)) this.set('lunge'); break;
       case 'lunge': open = 1; this.steer(g.pos, o.lunge, this.t < .25 ? 1 : .1, dt); this.speed = Math.max(this.speed, o.lunge * smooth(0, .25, this.t)); if (this.mouth.distanceTo(g.mid) < o.hero + (g.mount ? g.mount.rad * .7 : .35)) { g.hurt(this.mouth); this.sleep = 3; this.set('tired'); } if (this.t > (o.boss ? 1.25 : 1)) this.set('tired'); break;
-      case 'tired': dizzy = 1; open = .4 + Math.sin(this.t * 5) * .12; this.speed *= Math.exp(-dt * 4); this.pitch *= Math.exp(-dt * 2); look = 0; if (this.t > (o.boss ? 6.5 : 5)) { this.sleep = shy ? 16 : 1.6; this.set('roam'); } break;
+      case 'tired': if (this.key === 'velociraptor' && this.wooed > .5) { // it runs round the hero, and jumps for the food
+          const q = Math.atan2(this.pos.x - g.pos.x, this.pos.z - g.pos.z) + .7; a2.set(g.pos.x + Math.sin(q) * 5, 0, g.pos.z + Math.cos(q) * 5); this.steer(a2, 4.6, 4, dt); dizzy = 1; look = 1; if (this.t > 10) { this.sleep = 1.6; this.set('roam'); } break; }
+        dizzy = 1; open = .4 + Math.sin(this.t * 5) * .12; this.speed *= Math.exp(-dt * 4); this.pitch *= Math.exp(-dt * 2); look = 0; if (this.t > (o.boss ? 6.5 : 5)) { this.sleep = shy ? 16 : 1.6; this.set('roam'); } break;
     }
     this.dizzy = dizzy; this.move(dt, g); this.pose(dt, g, open, look);
   }
@@ -223,12 +237,13 @@ export class Beast {
     else { const y = Math.max(0, w.over(this.pos.x, this.pos.z, this.pos.y)); this.pos.y = Math.max(y + 1.6, Math.min(this.pos.y, 140, low ? w.roof(this.pos.x, this.pos.z) - this.rad : 140)); }
   }
   pose(dt, g, open = 0, look = 0) {
+    open = this.lure(dt, g, open); this.leap = Math.max(0, this.leap - dt / .56);
     if (this.cry > 0) { this.cry -= dt / 1.2; open = Math.max(open, smooth(1, .85, this.cry) * smooth(0, .3, this.cry)); }
     if (this.o.all) this.low = this.pos.y > -.6 && this.pos.y < g.world.height(this.pos.x, this.pos.z) + .35;
     const o = this.o, u = this.u, sp = this.speed, land = o.kind === 'land' || !!this.low; this.open += (open - this.open) * damp(10, dt); this.look += (look - this.look) * damp(3, dt); this.u.uHappy.value += ((this.happy > 0 ? 1 : 0) - this.u.uHappy.value) * damp(5, dt); u.uHit.value += ((this.dizzy ? 1 : 0) - u.uHit.value) * damp(6, dt);
     if (this.sh) { this.sh.gape = Math.max(this.open, this.happy > 0 ? .5 : .05); this.sh.update(dt, sp * .5, -this.roll * 2); this.sh.u.uHit.value = this.dizzy ? .1 + .06 * Math.sin(this.ph * 9) : 0; if (this.gold) this.sh.u.uGold.value = Math.min(1, this.sh.u.uGold.value + dt * .6); this.ph += dt; }
     else {
-      this.moveBody(dt, g, open, land); this.sync(dt); if (land && this.gait) this.stand(dt, g); else if (this.gait) { this.gait.reset(); this.hang(dt); }
+      this.moveBody(dt, g, open, land); this.sync(dt); if (land && this.gait && !(this.leap > 0)) this.stand(dt, g); else if (this.gait) { this.gait.reset(); this.hang(dt); }
       for (const f of this.flips) { const q = (g.time || 0) * (1.5 + sp * .1) + (f.z < 0 ? 1.6 : 0); f.p.rotation.set(Math.cos(q) * .28, 0, f.s * (Math.sin(q) * .42 - .15)); }
       if (this.wings && this.low && !(this.happy > 0)) for (const q of this.wings) { q.a.rotation.z += (q.s * 1.05 - q.a.rotation.z) * damp(6, dt); q.b.rotation.z += (-q.s * 2.1 - q.b.rotation.z) * damp(6, dt); }
       else if (this.wings) { this.flap = (this.flap || 0) + dt * (this.pitch > .05 || sp > 14 ? 5.5 : 2.6); for (const q of this.wings) { q.a.rotation.z = q.s * (Math.sin(this.flap) * .38 + .1); q.b.rotation.z = q.s * (Math.sin(this.flap - .9) * .42 - .08); } }
@@ -240,7 +255,7 @@ export class Beast {
     const o = this.o, sp = this.speed, T = g.time || 0, L = o.len * this.k, B = this.bod, e = this.dizzy ? 1 : 0; let d = this.yaw - (this.yaw0 ?? this.yaw); this.yaw0 = this.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)) / Math.max(dt, .001); this.spin = (this.spin || 0) + (clamp(d, -3, 3) - (this.spin || 0)) * damp(5, dt); this.ph += dt * (land ? .9 + sp / L * 1.2 : 1.4 + sp * .3 * Math.sqrt(8 / L));
     const graze = land && !o.hunt && !this.ridden && this.look < .3 && sp < .4 && this.happy <= 0 ? 1 : 0; this.gz = (this.gz || 0) + (graze - (this.gz || 0)) * damp(1.3, dt); let ny = 0; if (this.look > .02 && !this.ridden) { ny = Math.atan2(g.pos.x - this.pos.x, g.pos.z - this.pos.z) - this.yaw; ny = clamp(Math.atan2(Math.sin(ny), Math.cos(ny)), -.9, .9) * this.look; }
     this.ny = (this.ny || 0) + (ny + this.spin * .18 - (this.ny || 0)) * damp(5, dt); const gait = land && this.gait, run = gait ? this.gait.pace : 0, go = gait ? clamp(this.gait.speed / (this.H * this.k)) : 0, beat = gait ? this.gait.swing * go : 0, nod = gait ? this.gait.bob * go : 0;
-    const nx = this.gz * key3(this.key) + Math.sin(T * 1.1 + this.homeP.x) * .035 - this.open * .16 + run * .08 + (e ? .2 + Math.sin(this.t * 4) * .08 : 0), side = this.ny + (e ? Math.sin(this.t * 3) * .25 : land ? 0 : Math.sin(this.ph) * .05), [a, b, c] = this.neck, tilt = B.rotation.x;
+    const nx = this.gz * key3(this.key) + Math.sin(T * 1.1 + this.homeP.x) * .035 - this.open * .16 + run * .08 + (e ? .2 + Math.sin(this.t * 4) * .08 : 0) + (this.bow || 0) * 1.25 + (this.peck > 0 ? Math.sin(Math.min(1, this.peck / 1.3) * Math.PI) * key3(this.key) : 0), side = this.ny + (this.sway || 0) * 1.5 + (e && !(this.wooed > .1) ? Math.sin(this.t * 3) * .25 : land ? 0 : Math.sin(this.ph) * .05), [a, b, c] = this.neck, tilt = B.rotation.x;
     a.rotation.set(nx * .55 - tilt * .5 + nod * .025, side * .35 - beat * .03, 0, 'YXZ'); b.rotation.set(nx * .3 - nod * .02, side * .35, 0, 'YXZ'); c.rotation.set(nx * .15 - tilt * .3 - nod * .015 + (graze ? Math.sin(T * 3.1 + this.homeP.z) * .03 * this.gz : 0), side * .3 + beat * .03, -side * .12, 'YXZ'); if (this.jaw) this.jaw.rotation.x = .02 + this.open * .55;
     const sea = o.kind === 'sea', amp = land ? .05 + go * .05 : sea ? .13 + Math.min(.1, sp * .008) : .03; this.tail.forEach((t, i) => { const w = gait && go > .3 ? -Math.cos(TAU * (this.gait.ph - .02) - i * .55) : Math.sin(this.ph - i * .8); t.rotation.set((land ? Math.sin(this.ph * 1.3 - i * .7) * .02 - nod * .02 - (i === 0 ? tilt * .6 : 0) : 0) + (this.happy > 0 && land ? -.05 : 0), w * amp * (sea ? .6 + i * .22 : 1) - this.spin * .075 + (this.happy > 0 && land ? Math.sin(this.happy * 9 - i * .6) * .13 : 0), 0); });
     if (!land) B.rotation.y = sea ? -Math.sin(this.ph + .9) * .03 : 0;
@@ -264,10 +279,12 @@ export class Beast {
     for (const L of this.legs) if (L.arm) { L.gs[0].rotation.x = L.A[0] + Math.sin(T * 2 + this.homeP.x) * .06 - G.pace * .3 + beat * .12 * Math.sign(L.x); L.gs[1].rotation.x = L.A[1] - this.open * .2; }
   }
   hang(dt) { const B = this.bod, f = damp(5, dt); B.rotation.x *= 1 - f; B.rotation.z *= 1 - f; B.position.multiplyScalar(1 - f); this.legs.forEach((l) => l.gs.forEach((b, i) => { const n = l.gs.length - 1; E.set(i === 0 ? l.A[0] + .55 : i < n ? l.A[i] * 1.3 : .5, 0, 0, 'XYZ'); b.quaternion.slerp(q0.setFromEuler(E), f); })); }
-  sync() { const o = this.o; this.root.position.copy(this.pos); this.root.rotation.set(-this.pitch, this.yaw, o.kind === 'land' ? 0 : this.roll * 1.2, 'YXZ'); const f = o.shark ? o.len * .42 : (o.neck.at[1] + o.neck.keys[o.neck.keys.length - 1][0] * .8) * this.k, y = o.shark ? 0 : (o.neck.at[0] + o.neck.keys[o.neck.keys.length - 2][1]) * this.k; this.mouth.copy(this.pos).addScaledVector(this.dir, f); this.mouth.y += y; }
+  sync() { const o = this.o; this.root.position.copy(this.pos); if (this.leap > 0) this.root.position.y += Math.sin(this.leap * Math.PI) * 1.1; this.root.rotation.set(-this.pitch, this.yaw + (this.sh ? this.sway || 0 : 0), o.kind === 'land' ? 0 : this.roll * 1.2, 'YXZ'); const f = o.shark ? o.len * .42 : (o.neck.at[1] + o.neck.keys[o.neck.keys.length - 1][0] * .8) * this.k, y = o.shark ? 0 : (o.neck.at[0] + o.neck.keys[o.neck.keys.length - 2][1]) * this.k; this.mouth.copy(this.pos).addScaledVector(this.dir, f); this.mouth.y += y; }
   // back: the place of a second rider. The first one then sits a little further forward.
   seat(out, back = false) { const [r, z0, gap = .5, fwd = .14, up = 0] = this.o.ride, z = z0 + (back ? fwd - gap : this.two ? fwd : 0) / this.k, y = this.o.body ? skinAt(this.o.body, z, Math.PI / 2).y + .03 / this.k : r; return (this.root.updateMatrixWorld(), (this.bod || this.root).localToWorld(out.set(0, y + (back ? up / this.k : 0), z))); }
   remove() { this.scene.remove(this.root); if (this.stars) this.scene.remove(this.stars); }
 }
+// How long the mouth takes to open and shut, how much of that it is open, how slowly the head sways, and how far
+const LURE = { triceratops: [3.4, .64, 6, .7], alamosaurus: [8, .8, 6, .6], trex: [2.8, .48, 3.4, 1.3], velociraptor: [1.8, .56, 2.6, .8], megalodon: [2.6, .46, 3.2, 1.3], kitosaurus: [2.6, .7, 4, .6] };
 const key3 = (k) => ({ alamosaurus: .1, triceratops: .22, ankylosaurus: .2, parasaurolophus: .75, pachycephalosaurus: .8 }[k] || .3);
 const a1 = V(), a2 = V(), a3 = V(), q0 = new THREE.Quaternion(), q1 = new THREE.Quaternion(), q2 = new THREE.Quaternion(), m0 = new THREE.Matrix4(), E = new THREE.Euler(), AX = V(1, 0, 0);

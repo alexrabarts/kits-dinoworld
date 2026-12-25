@@ -58,16 +58,23 @@ def pack(b):  # afconvert leaves about 3 KB of empty space in each file: take it
     return bytes(keep)
 
 
+def recorded():  # the clips that exist already. ALL=1 records everything again, for example after a change to SAY or TAKE
+    f = HERE.parent / "models/voice.bin"
+    if not f.exists(): return {}
+    b = f.read_bytes(); n = 4 + struct.unpack("<I", b[:4])[0]; return {k: b[n + a:n + a + m] for k, (a, m) in json.loads(b[4:n]).items()}
+
+
 def main():
-    lines = json.loads(subprocess.check_output(["node", HERE / "lines.mjs"])); k = Kokoro(model("kokoro-v1.0.onnx"), model("voices-v1.0.bin")); keep = os.environ.get("KEEP"); at, index, data, long = 0, {}, [], 0
+    old = {} if os.environ.get("ALL") or "VOICE" in os.environ else recorded(); lines = json.loads(subprocess.check_output(["node", HERE / "lines.mjs"])); k = Kokoro(model("kokoro-v1.0.onnx"), model("voices-v1.0.bin")); keep = os.environ.get("KEEP"); at, index, data, long = 0, {}, [], 0
     with tempfile.TemporaryDirectory() as t:
         for i, (key, text) in enumerate(lines):
+            if key in old: b = old[key]; index[key] = [at, len(b)]; data.append(b); at += len(b); continue
             speed, end = TAKE.get(key, (SPEED, "")); p = sounds(k, text); a, rate = k.create(re.sub(r"[.!?]+$", "", p) + end if end else p, voice=VOICE, speed=speed, is_phonemes=True); a = tidy(a, rate); long += len(a) / rate
             w, m = f"{keep or t}/{i:03}.wav", f"{t}/{i:03}.m4a"
             with wave.open(w, "wb") as f: f.setnchannels(1); f.setsampwidth(2); f.setframerate(rate); f.writeframes((a * 32767).astype("<i2").tobytes())
             subprocess.run(["afconvert", "-f", "m4af", "-d", "aac", "-b", "40000", "-q", "127", w, m], check=True); b = pack(pathlib.Path(m).read_bytes()); index[key] = [at, len(b)]; data.append(b); at += len(b)
     head = json.dumps(index, separators=(",", ":")).encode(); (HERE.parent / "models/voice.bin").write_bytes(struct.pack("<I", len(head)) + head + b"".join(data))
-    print(f"{len(lines)} sentences, {long:.0f} s, {at / 1e6:.1f} MB")
+    print(f"{len(lines)} sentences, {len(lines) - sum(k in old for k, _ in lines)} new, {at / 1e6:.1f} MB")
 
 
 if __name__ == "__main__":

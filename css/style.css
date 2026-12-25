@@ -95,3 +95,10 @@ html,body{touch-action:none;-webkit-touch-callout:none;-webkit-tap-highlight-col
 
 #cards .wide{grid-column:1/-1;margin:0;justify-self:center}
 #cry{background:#ffd23f!important;color:#40210a!important}#cry svg{width:26px;height:26px}
+
+/* Throwing food: the ring is on the mouth, the small circle is where the food will go, and the hearts show how much it likes you */
+#ring,#aim{position:absolute;transform:translate(-50%,-50%);border-radius:50%;pointer-events:none;box-sizing:border-box}#ring{border:5px dashed #fff6dfd0;filter:drop-shadow(0 1px 3px #241208);animation:turn 6s linear infinite}#ring.good{border:8px solid #7dff5a;background:#7dff5a30;animation:none}#ring.far{opacity:.35}
+#aim{border:4px solid var(--sun);background:#ffd23f38;box-shadow:0 0 0 2px #24120890}#aim.good{border-color:#7dff5a}@keyframes turn{to{transform:translate(-50%,-50%) rotate(360deg)}}
+#trust{position:absolute;display:flex;gap:2px;transform:translate(-50%,-100%);pointer-events:none}#trust svg{width:26px;height:26px;filter:drop-shadow(0 2px 2px #241208a0)}#trust path{fill:#2a1a12a8;stroke:#fff;stroke-width:2}#trust .f{fill:var(--coral);stroke:none;clip-path:inset(0 100% 0 0);transition:clip-path .3s}#trust .half .f{clip-path:inset(0 50% 0 0)}#trust .all .f{clip-path:none}#trust[hidden],.cine #trust,.cine #ring,.cine #aim{display:none}
+@media(prefers-reduced-motion:reduce){#ring{animation:none}}
+#hud:has(#aim:not([hidden])) #shout{visibility:hidden} /* a big message must not cover the mouth */

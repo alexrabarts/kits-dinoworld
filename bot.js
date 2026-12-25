@@ -4,6 +4,7 @@ export function attach(g) {
   let n = 0;
   g.bot = (walk) => {
     n++; const h = g.hunter, m = g.mount, L = g.lockNow(), T = g.target; let t = h ? h.pos : g.way(g.now().at()), i = { x: 0, y: 0, z: g.goal === 6, act: n % 20 === 0 && !!g.target?.go && !(m && g.target.b?.friend) && !(g.target.b?.friend && (g.goal > 6 || g.goal === 5 || g.goal === 4)) };
+    if (T?.feed && (L ? T.b.key === L.key : [1, 14, 15, 16].includes(g.goal))) return { x: 0, y: 0, z: false, act: n % 4 === 0 }; // stand still and throw: act() waits for the green ring
     if (L) { i.off = !!m && m.key !== L.key; i.act = n % 20 === 0 && !!T?.go && (T.label === L.act || (!m && T.b?.key === L.key)); if (T?.go && T.label === L.act) return { ...i, x: 0, y: 0 }; } else {
     if (g.goal === 6 && !m) { i.act = n % 20 === 0; } if (m && g.goal === 3 && n % 20 === 0) i.act = false; if (m && (g.goal > 6 || g.goal === 4 || (g.goal === 5 && t?.y < 0))) i.off = true;
     const J = g.goal >= 7 && g.goal <= 13; if (J && m) i.off = true; if (J && !m) { i.act = n % 20 === 0 && /star gate/.test(g.target?.label || '') && !!g.target.go; if (g.target?.go && /star gate/.test(g.target.label)) return { ...i, x: 0, y: 0 }; } }
