@@ -86,7 +86,7 @@ html,body{touch-action:none;-webkit-touch-callout:none;-webkit-tap-highlight-col
 @media(max-height:480px){.touch .pad{width:92px;height:92px;font-size:24px}.touch .key{width:62px;height:62px;padding:16px}#dive{bottom:128px}#rise{bottom:198px}.touch #zap,.touch #acts{right:128px}.touch #acts{bottom:126px}.touch #acts button{min-height:50px;font-size:18px}}
 
 /* Play together */
-#title #tog{background:#2a1a12a6}#title #tog:hover{background:#8a3b12}.alt{min-height:46px}
+#title #tog,#title #mv{background:#2a1a12a6}#title #tog:hover,#title #mv:hover{background:#8a3b12}.alt{min-height:46px}
 #friends{background:#241208d9;z-index:5;overflow-y:auto}#friends .alt{min-width:200px}
 #fr-pick,#fr-room,#fr-form{display:flex;flex-direction:column;align-items:center;gap:18px}#fr-form label{font-size:19px}#fr-form div{display:flex;flex-wrap:wrap;justify-content:center;gap:12px}
 #fr-in{font:inherit;font-size:32px;letter-spacing:.16em;text-align:center;text-transform:uppercase;width:8.2em;max-width:100%;min-height:64px;border:0;border-radius:18px;background:#fff6df;color:#40210a;user-select:text;-webkit-user-select:text;touch-action:auto}
@@ -133,3 +133,6 @@ html,body{touch-action:none;-webkit-touch-callout:none;-webkit-tap-highlight-col
 @media(max-width:680px){#ph-snap{top:auto;bottom:112px;width:84px;height:84px}.frame{inset:80px 20px 34vh}}@media(max-height:480px){#cam,.touch #cam{left:calc(var(--in) + 176px);top:84px;width:46px;height:46px;padding:11px}#ph-card,#ph-card.go{width:220px}}
 .card figure{position:relative}.card img{display:block;width:100%;aspect-ratio:8/5;object-fit:cover;-webkit-touch-callout:default}.card .stars{position:absolute;right:8px;bottom:6px;padding:2px 7px;border-radius:99px;background:#241208b0}.card .stars svg{width:20px;height:20px}
 @media(max-height:480px){#title .how{display:none!important}#title{gap:8px}#title h1{font-size:46px}}
+/* Move a saved game */
+#move{z-index:5;background:#241208d9;overflow-y:auto}#move p{max-width:34em}.two{display:flex;flex-wrap:wrap;justify-content:center;gap:14px}#mv-in[hidden]{display:none}#mv-in{flex:none;font:inherit;font-size:18px;width:min(560px,100%);padding:12px 16px;border:0;border-radius:16px;resize:none;background:#fff6df;color:#40210a;user-select:text;-webkit-user-select:text;touch-action:auto}#mv-copy:disabled{opacity:.45}
+@media(max-height:480px){#title{display:grid;grid-template-columns:repeat(3,auto);justify-content:start;align-content:center}#title[hidden]{display:none}#title>h1,#title>p,#title>#play{grid-column:1/-1;justify-self:start}}

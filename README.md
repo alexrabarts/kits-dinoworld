@@ -6,7 +6,7 @@ A 3D browser game for children: explore a dinosaur island, travel through glowin
 
 Play online at https://alexrabarts.github.io/kits-dinoworld/, or run `just run` and open http://localhost:8124. The page loads three.js 0.180.0 from jsDelivr, so the first visit needs an internet connection. It draws with WebGPU, and with WebGL 2 in Safari, on every iPad and iPhone, and on a browser that has no WebGPU. Add `?webgl` to the address to force WebGL.
 
-On a tablet, use "Add to Home Screen" for a full-screen game with its own icon. After the first complete load the browser keeps a copy, so the game also starts with no internet. Games for two players still need a connection. On an iPad, the Home Screen game keeps its own saved game, apart from the one in Safari.
+On a tablet, use "Add to Home Screen" for a full-screen game with its own icon. After the first complete load the browser keeps a copy, so the game also starts with no internet. Games for two players still need a connection. On an iPad, the Home Screen game keeps its own saved game, apart from the one in Safari. Press **Move my game** to copy the saved game on one side and paste it on the other. It works between two devices too. Photos stay where they are.
 
 | Action | Tablet | Keyboard and mouse | Gamepad |
 |---|---|---|---|
@@ -107,6 +107,7 @@ Animals become ready to be friends one kind at a time, as the story needs them. 
 - `js/feed.js`: throwing food, the ring, and favourite foods.
 - `js/camp.js`: the babies, their camp, names and meals.
 - `js/photo.js`: the camera, the stars and the album.
+- `js/carry.js`: turns a saved game into one line of text, and back.
 - `sw.js`, `manifest.webmanifest`: the copy for play with no internet, and the Home Screen game. A new version replaces the old copy only when every file of it has arrived.
 - `js/buck.js`: the first ride on each kind of animal. `g.buck.tame` holds one bit for each kind.
 - `js/map.js`: the shape of the whole map: ground height, caves, limits, lava and the way from place to place. It draws nothing.
