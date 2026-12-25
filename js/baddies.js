@@ -8,15 +8,15 @@ import { START, FADEP, FADE, fadeU } from './world.js';
 import { uphill } from './map.js';
 
 const TAU = Math.PI * 2, wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), t1 = V(), t2 = V(), t3 = V();
-const box = (w, h, d, x, y, z, c, rx = 0) => tint(new THREE.BoxGeometry(w, h, d).rotateX(rx).translate(x, y, z), ...c);
+export const box = (w, h, d, x, y, z, c, rx = 0) => tint(new THREE.BoxGeometry(w, h, d).rotateX(rx).translate(x, y, z), ...c);
 const cyl = (r, L, x, y, z, c, r2 = r) => tint(new THREE.CylinderGeometry(r, r2, L, 22).rotateZ(Math.PI / 2).translate(x, y, z), ...c);
-const hoop = (r, w, x, y, z, c) => tint(new THREE.TorusGeometry(r, w, 8, 30).translate(x, y, z), ...c);
-const STEEL = [.34, .38, .45], DARK = [.1, .11, .14], RED = [.62, .06, .04], YEL = [.85, .55, .06], LAMP = [3, .35, .1], BLUE = [.2, 2, 2.6];
-const metal = (see = fadeU()) => uw(new THREE.MeshStandardMaterial({ vertexColors: true, metalness: .55, roughness: .34 }), {
+export const hoop = (r, w, x, y, z, c) => tint(new THREE.TorusGeometry(r, w, 8, 30).translate(x, y, z), ...c);
+export const STEEL = [.34, .38, .45], DARK = [.1, .11, .14], RED = [.62, .06, .04], YEL = [.85, .55, .06], LAMP = [3, .35, .1], BLUE = [.2, 2, 2.6];
+export const metal = (see = fadeU()) => uw(new THREE.MeshStandardMaterial({ vertexColors: true, metalness: .55, roughness: .34 }), {
   uniforms: see, fpars: FADEP, color: FADE + 'float gr=fbm(vObj.xy*2.3+vObj.z*1.9);diffuseColor.rgb*=.72+.5*gr;', emis: 'totalEmissiveRadiance+=max(vColor.rgb-1.,0.)*(1.1+.5*sin(uTime*6.));' });
-const lampMat = (r, g, b) => new THREE.MeshBasicMaterial({ color: new THREE.Color(r, g, b) });
-const add = (g, m, p) => { const o = new THREE.Mesh(g, m); o.castShadow = true; p.add(o); return o; };
-const joint = (p, x, y, z) => { const o = new THREE.Group(); o.position.set(x, y, z); p.add(o); return o; };
+export const lampMat = (r, g, b) => new THREE.MeshBasicMaterial({ color: new THREE.Color(r, g, b) });
+export const add = (g, m, p) => { const o = new THREE.Mesh(g, m); o.castShadow = true; p.add(o); return o; };
+export const joint = (p, x, y, z) => { const o = new THREE.Group(); o.position.set(x, y, z); p.add(o); return o; };
 
 // ---------- The robot T. rex ----------
 export const HITS = 36; // 12 for the two cannons, 12 for the chest, 12 for the head

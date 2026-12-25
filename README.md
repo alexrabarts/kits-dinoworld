@@ -53,7 +53,8 @@ Eggs hatch too. At 3, 9, 16, 24 and 32 eggs a baby comes out and follows you: Tr
 5. Go on the journey. Walk through the glowing cave to the volcano land. Find the fire temple and climb the path to the crater. Dive into the lagoon and swim through the sea cave to the sunken city. Its pyramid, stone heads and crashed star ship hide three star stones. With all five stones, the star gate opens and leads home.
 6. Dodge T. rex, feed it when it is dizzy, then do the same for the megalodon.
 7. Fill the dino book with all 16 kinds. The finale starts: a parade on the beach, a flight in the mother ship, a rock storm, and a crystal cave with a giant egg. The secret dinosaur that hatches grows up, and can run, swim and fly.
-8. Beat the last boss: a huge robot T. rex. Zap its cannons, then its chest, then its head. Your friends come to help for the last part. When it is beaten, it turns good and you can ride it.
+8. Beat the robot Pterodactyl in the air. Fly on Kitosaurus or Quetzalcoatlus and zap its engines, then the light on its tail, then its head. When it gets behind you, go fast or turn away. When it is beaten, it turns good and flies with you.
+9. Beat the last boss: a huge robot T. rex. Zap its cannons, then its chest, then its head. Your friends come to help for the last part. When it is beaten, it turns good and you can ride it.
 
 The star gate then works both ways. A second sea cave also joins the sunken city to the home sea, once a megalodon has broken the rocks in it. After the journey, flyers can go over the mountains. Lava hurts, but it always throws the player back out.
 
@@ -104,6 +105,7 @@ Animals become ready to be friends one kind at a time, as the story needs them. 
 - `js/tribe.js`: the cave people, their camp and the raids.
 - `js/geyser.js`: the hot springs in the volcano land.
 - `js/finale.js`: fireworks, the parade, the cave and the extra laser targets.
+- `js/dogfight.js`: the robot Pterodactyl and the fight in the air.
 - `js/baddies.js`: the robot T. rex, the egg thief, the crab and the robot sharks.
 - `js/main.js`: input, rules, camera, HUD and saving. `GOALS` and `LEVELS` set the order and pace.
 - `js/qr.js`: draws the QR code that joins a game. It needs no library.

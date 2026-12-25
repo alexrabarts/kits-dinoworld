@@ -8,6 +8,7 @@ import * as THREE from 'three';
 import { Hero, girl } from './hero.js';
 import { V, clamp, damp } from './geo.js';
 import { MotherShip } from './alien.js';
+import { AIR } from './dogfight.js';
 
 const LIB = 'https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js', SRI = 'sha384-x0YgkOr/3UOZP2CRDxGW9e0Q+2Qjyr3uJrm4xU32Y7ZCNAo7Cc7bjhrZMi/dwczu';
 const ROOM = 'kits-dinoworld-', ABC = 'BCDFGHJKLMNPQRSTVWXZ', SIZE = 6, MAX = 2, RATE = 1 / 12, STALE = 2.5;
@@ -57,7 +58,7 @@ export class Net {
   restart() { if (this.on && !this.guest) for (const [id, c] of this.conns) if (c.open) c.send({ t: 'w', id, d: this.onEvent.pack(), o: this.owner }); }
   hear(from, d) { // `from` is the connection the message came through, which a sender cannot fake
     if (!d || typeof d !== 'object') return; const host = !this.guest, n = this.owner.length;
-    if (d.t === 's') { const id = host ? from : d.p; if (!int(id, MAX) || id === this.id) return; this.pose(id, d); if (host) this.tell({ t: 's', p: id, h: d.h, b: d.b, r: d.r }, from); }
+    if (d.t === 's') { const id = host ? from : d.p; if (!int(id, MAX) || id === this.id) return; this.pose(id, d); if (host) this.tell({ t: 's', p: id, h: d.h, b: d.b, r: d.r, w: d.w }, from); }
     else if (d.t === 'p') { this.merging = true; try { this.onEvent.merge(d.d); } finally { this.merging = false; } if (host) this.tell({ t: 'p', d: this.onEvent.pack() }, from); }
     else if (host && d.t === 'own' && int(d.i, n)) { const busy = this.riderOf(d.i), free = (busy < 0 || busy === from) && (this.owner[d.i] === 0 || this.owner[d.i] === from || d.r === 1); if (free) this.owner[d.i] = from; this.tell({ t: 'o', i: d.i, p: this.owner[d.i] }); }
     else if (host && d.t === 'free' && int(d.i, n) && this.owner[d.i] === from) { this.settle(d.i); this.tell({ t: 'o', i: d.i, p: 0 }); }
@@ -69,6 +70,7 @@ export class Net {
     const h = d.h, now = this.clock; if (Array.isArray(h) && h.length >= 10) { const x = num(h[0], -170, 375), y = num(h[1], -80, 160), z = num(h[2], -470, 180), yaw = num(h[3], -1e4, 1e4), pitch = num(h[4], -2, 2), sp = num(h[5], -40, 60), turn = num(h[6], -2, 2); if ([x, y, z, yaw, pitch, sp, turn].includes(null) || !int(h[7], MODES.length)) return;
       const m = this.mate(id); m.to.set(x, y, z); Object.assign(m, { ty: yaw, pitch, speed: sp, turn, mode: MODES[h[7]], mount: int(h[8], this.owner.length) ? h[8] : -1, zap: h[9] === 1, buck: h[9] === 2, flip: h[9] === 3, at: now }); if (int(h[10], 100) && h[10] !== m.cries) { m.cries = h[10]; if (!m.fresh) this.onEvent.cry(m); } if (m.fresh || m.pos.distanceTo(m.to) > 14) { m.pos.copy(m.to); m.yaw = yaw; m.fresh = false; } }
     if (Array.isArray(d.r) && (id === 0 || this.mates.get(id)?.mode === 'robot')) { const v = [num(d.r[0], -170, 375), num(d.r[1], -80, 160), num(d.r[2], -470, 180), num(d.r[3], -10, 10), num(d.r[4], -5, 60)]; if (!v.includes(null)) this.g.robo.far = { p: V(v[0], v[1], v[2]), yaw: v[3], sp: v[4], at: now }; }
+    if (Array.isArray(d.w) && int(d.w[7], AIR.length)) { const v = [num(d.w[0], -250, 400), num(d.w[1], -10, 200), num(d.w[2], -470, 300), num(d.w[3], -10, 10), num(d.w[4], -2, 2), num(d.w[5], -3, 3), num(d.w[6], -5, 80)]; if (!v.includes(null)) this.g.duel.far = { p: V(v[0], v[1], v[2]), yaw: v[3], pitch: v[4], roll: v[5], sp: v[6], state: AIR[d.w[7]], at: now }; }
     if (Array.isArray(d.b)) for (const a of d.b.slice(0, this.owner.length)) { if (!Array.isArray(a) || !int(a[0], this.owner.length) || this.owner[a[0]] !== id || !int(a[7], STATES.length)) continue; const v = [num(a[1], -170, 375), num(a[2], -80, 160), num(a[3], -470, 180), num(a[4], -1e4, 1e4), num(a[5], -2, 2), num(a[6], -5, 60)]; if (v.includes(null)) continue; this.seen[a[0]] = { p: V(v[0], v[1], v[2]), yaw: v[3], pitch: v[4], speed: v[5], state: STATES[a[7]], happy: a[8] === 1, at: now }; }
   }
 
@@ -103,7 +105,8 @@ export class Net {
       if (b && m.zap && g.lasers && (m.zt = (m.zt || 0) - dt) < 0) { m.zt = .3; b.arm(); (b.bod || b.root).updateWorldMatrix(true, false); for (const q of b.muzzle || []) { t1.copy(q); (b.bod || b.root).localToWorld(t1); lasers.shoot(t1.clone(), t1.clone().addScaledVector(b.dir, 60), .1 + b.rad * .05); } } }
     this.wait -= dt; if (this.wait > 0 || g.mode === 'title') return; this.wait = RATE; const m = g.mount, mode = m === g.robo ? 6 : m === g.ship ? 5 : m && g.pillion ? 7 : m ? 4 : g.swim ? 3 : g.air ? 2 : g.speed > .4 ? 1 : 0, live = g.mode === 'play';
     const q = g.robo, lead = q.state !== 'away' && q.state !== 'drop' && (m === q || (!this.guest && ![...this.mates.values()].some((x) => x.mode === 'robot')));
-    this.tell({ t: 's', p: this.id, ...(lead ? { r: [r2(q.pos.x), r2(q.pos.y), r2(q.pos.z), r2(wrap(q.yaw)), r2(q.speed)] } : {}), h: [r2(g.pos.x), r2(g.pos.y), r2(g.pos.z), r2(g.yaw), r2(g.pitch), live ? r2(g.speed) : 0, r2(clamp(g.turn, -1, 1)), mode, m ? g.beasts.indexOf(m) : -1, g.buck.on ? 2 : g.zapT > 0 ? 1 : g.hero.spin > 0 ? 3 : 0, g.cries || 0],
+    const f = g.duel, air = AIR.indexOf(f.state), fly = air >= 0 && f.lead();
+    this.tell({ t: 's', p: this.id, ...(fly ? { w: [r2(f.pos.x), r2(f.pos.y), r2(f.pos.z), r2(wrap(f.yaw)), r2(f.pitch), r2(f.roll), r2(f.speed), air] } : {}), ...(lead ? { r: [r2(q.pos.x), r2(q.pos.y), r2(q.pos.z), r2(wrap(q.yaw)), r2(q.speed)] } : {}), h: [r2(g.pos.x), r2(g.pos.y), r2(g.pos.z), r2(g.yaw), r2(g.pitch), live ? r2(g.speed) : 0, r2(clamp(g.turn, -1, 1)), mode, m ? g.beasts.indexOf(m) : -1, g.buck.on ? 2 : g.zapT > 0 ? 1 : g.hero.spin > 0 ? 3 : 0, g.cries || 0],
       b: g.beasts.flatMap((b, i) => (this.owner[i] !== this.id ? [] : [[i, r2(b.pos.x), r2(b.pos.y), r2(b.pos.z), r2(wrap(b.yaw)), r2(clamp(b.pitch, -1.5, 1.5)), r2(b.speed), Math.max(0, STATES.indexOf(b.state)), b.happy > 0 ? 1 : 0]])) });
   }
   nearest() { let best = null, d = 1e9; for (const m of this.mates.values()) if (!m.fresh) { const k = m.pos.distanceTo(this.g.pos); if (k < d) { d = k; best = m; } } return best; }
