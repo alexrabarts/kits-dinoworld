@@ -123,7 +123,7 @@ export function makeSurface(scene) {
       vec3 c=skyCol(d);float s=max(dot(d,uSun),0.);
       if(d.y>.01){vec2 p=d.xz/(d.y+.12);float n=fbm(p*1.1+uTime*.008),m=fbm(p*2.7+n*1.5-uTime*.012);float k=smoothstep(.42,.72,n*.75+m*.4)*smoothstep(.01,.16,d.y);
         float lit=fbm(p*1.1+uTime*.008+uSun.xz*.22);vec3 cl=mix(vec3(1.05,.93,.82),vec3(.55,.52,.6),smoothstep(-.05,.16,n-lit+.06))*uTint;c=mix(c,cl+vec3(1.,.7,.4)*pow(s,14.)*.5,k*.85);}
-      c+=vec3(1.,.86,.6)*(smoothstep(.9994,.9998,s)*24.+pow(s,500.)*3.);c=mix(c,mix(mix(uMid,uLight,.42)*1.25,skyCol(normalize(vec3(d.x,.02,d.z)))*.92,.86),smoothstep(-.004,-.02,d.y));gl_FragColor=vec4(c,1.);}` })); // below the horizon this is the colour of the sea at the edge of its mesh, so that no band shows from a high place
+      c+=vec3(1.,.86,.6)*(smoothstep(.9994,.9998,s)*24.+pow(s,500.)*3.);vec3 lo=mix(uMid,uLight,.42)*1.25;float gap=cameraPosition.y+d.y*650./max(max(abs(d.x),abs(d.z)),.001);lo=mix(lo,skyCol(normalize(vec3(d.x,.02,d.z)))*.92,.86*smoothstep(-cameraPosition.y*.15-.5,-cameraPosition.y*.03,gap));c=mix(c,lo,smoothstep(-.004,-.02,d.y));gl_FragColor=vec4(c,1.);}` })); // Below the horizon: the sea mesh ends 650 m away, so the gap between its edge and the horizon gets the haze colour of the far sea. Nearer down it is deep blue, because clear water at a beach shows it.
   sky.renderOrder = -10; sky.frustumCulled = false;
   const plane = () => new THREE.PlaneGeometry(1300, 1300).rotateX(-Math.PI / 2);
   // From below: a Snell window, with total reflection outside it.
