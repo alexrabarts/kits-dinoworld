@@ -1,11 +1,13 @@
 // Which graphics system draws the game. WebGPU is first choice. WebGL 2 is the fallback, when the browser has no WebGPU or it does not start.
 // Every shader is written once, in GLSL. WebGL uses it as it is; gpu.js turns it into WebGPU shaders.
-// Add ?webgl to the address to use the fallback.
+// Safari, and every browser on an iPad or iPhone, uses WebGL too: their WebGPU leaves out the hero, and shows an empty screen for seconds while it starts.
+// Add ?webgl to the address to use the fallback, or ?webgpu to try WebGPU in Safari.
 import * as THREE from 'three';
 
 export let GPU = null; // the WebGPU half, or null
 export const canvas = document.getElementById('c');
-const old = (() => { try { return new URLSearchParams(location.search).has('webgl') || sessionStorage.getItem('dino-webgl') === '1'; } catch { return false; } })();
+const asks = new URLSearchParams(location.search), safari = /AppleWebKit\//.test(navigator.userAgent) && !/Chrome\//.test(navigator.userAgent) && !asks.has('webgpu'); // Chrome on an iPad calls itself CriOS, and is Safari inside
+const old = safari || (() => { try { return asks.has('webgl') || sessionStorage.getItem('dino-webgl') === '1'; } catch { return false; } })();
 if (navigator.gpu && !old) try { const G = await import('./gpu.js'); await G.start(canvas); GPU = G; } catch (e) { console.warn('WebGPU did not start, so the game uses WebGL.', e); }
 export const renderer = GPU ? GPU.renderer : new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
 export const lost = (f) => GPU?.renderer.backend.device.lost.then((e) => { if (e.reason === 'destroyed') return; try { sessionStorage.setItem('dino-webgl', '1'); } catch { /* storage can be blocked */ } f(); });
