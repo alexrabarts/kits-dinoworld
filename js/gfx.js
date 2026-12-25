@@ -1,6 +1,6 @@
 // Which graphics system draws the game. WebGPU is first choice. WebGL 2 is the fallback, when the browser has no WebGPU or it does not start.
 // Every shader is written once, in GLSL. WebGL uses it as it is; gpu.js turns it into WebGPU shaders.
-// Safari, and every browser on an iPad or iPhone, uses WebGL too: their WebGPU leaves out the hero, and shows an empty screen for seconds while it starts.
+// Safari, and every browser on an iPad or iPhone, uses WebGL too: their WebGPU takes several times longer to start, and shows an empty screen meanwhile.
 // Add ?webgl to the address to use the fallback, or ?webgpu to try WebGPU in Safari.
 import * as THREE from 'three';
 
