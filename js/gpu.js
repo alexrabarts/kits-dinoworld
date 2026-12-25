@@ -108,7 +108,7 @@ const kind = (Base) => class extends Base {
   setupVariants(b) { const { e } = b.context.kit; this.roughnessNode = e.get('roughnessFactor'); this.metalnessNode = e.get('metalnessFactor'); super.setupVariants(b); this.roughnessNode = this.metalnessNode = null; }
   setupLighting(b) { this.emissiveNode = b.context.kit.e.get('totalEmissiveRadiance'); const r = super.setupLighting(b); this.emissiveNode = null; return r; }
   setupOutput(b, out) { const { e, go } = b.context.kit, c = out.toVar(); e.set('outgoingLight', c.rgb.toVar());
-    go('float nd=clamp(dot(normal,normalize(vViewPosition)),0.,1.);float rf=pow(1.-nd,3.);float upk=.4+.6*clamp((vec4(normal,0.)*viewMatrix).y+.4,0.,1.);outgoingLight+=rf*upk*mix(vec3(.3,.26,.2)*uTint*diffuseColor.rgb*2.,uLight*.35,step(wPos.y,0.));'); go(this.kitCode.rim); go('outgoingLight=waterFog(outgoingLight,wPos);'); return super.setupOutput(b, T.vec4(e.get('outgoingLight'), c.a)); }
+    go('float nd=clamp(dot(normal,normalize(vViewPosition)),0.,1.);float rf=pow(1.-nd,3.);float upk=.4+.6*clamp((vec4(normal,0.)*viewMatrix).y+.4,0.,1.);outgoingLight+=rf*upk*mix(vec3(.3,.26,.2)*uTint*diffuseColor.rgb*2.,uLight*.35,smoothstep(.0,-.8,wPos.y));'); go(this.kitCode.rim); go('outgoingLight=waterFog(outgoingLight,wPos);'); return super.setupOutput(b, T.vec4(e.get('outgoingLight'), c.a)); }
 };
 const Standard = kind(G.MeshStandardNodeMaterial), Physical = kind(G.MeshPhysicalNodeMaterial);
 function place(o, us) { // moves each point, then puts it where its copy stands

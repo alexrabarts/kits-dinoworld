@@ -38,11 +38,15 @@ There are no names and no chat. The two devices connect directly to each other, 
 
 The star gate then works both ways. A second sea cave also joins the sunken city to the home sea, once a megalodon has broken the rocks in it. After the journey, flyers can go over the mountains. Lava hurts, but it always throws the player back out.
 
+Hot springs in the volcano land bubble, then blow a jet of steam. Stand in the jet on foot and it throws the hero into the air, with no harm done.
+
+On foot, the **Call** button (key C) brings a friend to the hero: the one that the story needs now, or the last one ridden.
+
 Other baddies: egg thieves (zap or catch them), a giant crab that sleeps under the beach, and robot sharks in deep water. None of them can take away eggs or friends that you already have.
 
 Things to zap, once the lasers are on and the player is riding: space rocks, crystals, robots, a golden comet (three hits) and cavemen. Cavemen with red paint throw spears at friendly dinosaurs. Cave people with flowers are friends: zap one and you get told off, and the lasers stop for three seconds.
 
-Hunters charge, miss and get dizzy. Feed them then. Level 3 unlocks most hunters, level 4 T. rex and level 5 the megalodon. The game saves in the browser. A saved game from before the journey still loads: it goes on the journey next, then skips the steps that are done.
+Hunters charge, miss and get dizzy. Feed them then. Before the story makes a hunter ready to be a friend, it rests longer between attacks. Level 3 unlocks most hunters, level 4 T. rex and level 5 the megalodon. The game saves in the browser. A saved game from before the journey still loads: it goes on the journey next, then skips the steps that are done.
 
 The animals lived at different times. Most are from the Late Cretaceous. Megalodon lived long after the dinosaurs, and its fact card says so.
 
@@ -77,6 +81,7 @@ Animals become ready to be friends one kind at a time, as the story needs them. 
 - `js/hero.js`, `js/world.js`, `js/alien.js`, `js/fish.js`: the hero, the island and sea, the alien story and the small fish.
 - `js/outfit.js`: the hero's clothes and hair.
 - `js/tribe.js`: the cave people, their camp and the raids.
+- `js/geyser.js`: the hot springs in the volcano land.
 - `js/finale.js`: fireworks, the parade, the cave and the extra laser targets.
 - `js/baddies.js`: the robot T. rex, the egg thief, the crab and the robot sharks.
 - `js/main.js`: input, rules, camera, HUD and saving. `GOALS` and `LEVELS` set the order and pace.

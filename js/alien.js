@@ -3,14 +3,14 @@ import * as THREE from 'three';
 import { shader } from './gfx.js';
 import { V, merge, tint, ball, rod, blob, fbm, noise, lerp, rng } from './geo.js';
 import { uw } from './water.js';
-import { TEMPLE } from './world.js';
+import { TEMPLE, SEE, SEEP, CLEARVIEW } from './world.js';
 
 export const CY = [.05, 2.4, 2.9], MT = [.34, .38, .44], TAU = Math.PI * 2, R = rng(41);
 export const glow = (k = 1) => ({ emis: `totalEmissiveRadiance+=max(diffuseColor.rgb-.9,0.)*(1.1+.7*sin(uTime*3.+vObj.x*2.))*${k.toFixed(1)};` });
 export const column = (h, r0, r1, pow, amp) => new THREE.Mesh(new THREE.CylinderGeometry(r1, r0, h, 28, 1, true).translate(0, h / 2, 0), shader({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { t: { value: 0 } }, vertexShader: 'varying vec2 u;varying float d;void main(){u=uv;vec4 p=modelViewMatrix*vec4(position,1.);d=-p.z;gl_Position=projectionMatrix*p;}', fragmentShader: `varying vec2 u;varying float d;uniform float t;void main(){float a=(pow(1.-u.y,${pow.toFixed(1)})*.7+.3)*(.65+.35*sin(u.y*70.+t*6.))*${amp.toFixed(2)}*smoothstep(1.5,8.,d);gl_FragColor=vec4(vec3(.1,1.,.85)*a,1.);}` }));
 // Worn stone: moss on top, cracks, and alien glyphs that glow.
 export const stone = () => uw(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .92 }), {
-  color: `vec3 wn=toW(vNormal);vec4 st=triA(3.,wPos*.42,wn),sn=triN(3.,wPos*.42,wn);vec2 q=vec2(wPos.x+wPos.z,wPos.y);float a=fbm(q*1.3),b=fbm(q*4.+wPos.z);diffuseColor.rgb*=(.5+a*.5+b*.2)*(.35+st.rgb*2.3)*mix(.6,1.,sn.w);diffuseColor.rgb*=1.-.55*smoothstep(.06,.0,abs(fbm(q*.9+7.)-.47));
+  uniforms: SEE, fpars: SEEP, color: `${CLEARVIEW}vec3 wn=toW(vNormal);vec4 st=triA(3.,wPos*.42,wn),sn=triN(3.,wPos*.42,wn);vec2 q=vec2(wPos.x+wPos.z,wPos.y);float a=fbm(q*1.3),b=fbm(q*4.+wPos.z);diffuseColor.rgb*=(.5+a*.5+b*.2)*(.35+st.rgb*2.3)*mix(.6,1.,sn.w);diffuseColor.rgb*=1.-.55*smoothstep(.06,.0,abs(fbm(q*.9+7.)-.47));
     diffuseColor.rgb=mix(diffuseColor.rgb,tA(0.,wPos.xz*.7+wPos.y*.5).rgb*(.8+.5*b),clamp(smoothstep(.35,.95,wn.y+a*.5)*.75+smoothstep(.55,.68,fbm(wPos.xz*.6+wPos.y*.5+3.))*.6,0.,.92));`,
   normal: 'normal=normalize(normal+toV(sn.xyz)*1.2);' });
 export const box = (w, h, d, x, y, z, k = 1, ry = 0) => { const g = new THREE.BoxGeometry(w, h, d, 3, 3, 3), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const X = p.getX(i) * 3 / w, Y = p.getY(i) * 3 / h, Z = p.getZ(i) * 3 / d, c = (Math.abs(X) > 1.4) + (Math.abs(Y) > 1.4) + (Math.abs(Z) > 1.4), q = c > 1 ? .045 * c : 0, m = (noise(p.getX(i) * 2 + x * 3 + 90, p.getY(i) * 2 + z * 3 + 90) - .5) * .1; p.setXYZ(i, p.getX(i) - Math.sign(X) * q + m, p.getY(i) - Math.sign(Y) * q, p.getZ(i) - Math.sign(Z) * q + m); } g.computeVertexNormals(); return tint(g.rotateY(ry).translate(x, y, z), .56 * k, .5 * k, .4 * k); };
@@ -83,7 +83,7 @@ export class Rocks {
   boom(r, hit) { const { fx, audio } = this.g; r.on = r.m.visible = false; audio.boom(); fx.burst(r.p, 46, { kind: 1, col: hit ? [.3, 1, 1] : [1, .5, .12], size: 1.7, spd: 18, life: .8 }); fx.burst(r.p, 24, { kind: 2, col: [.45, .36, .3], size: 1.6, spd: 8, life: 1.3 }); fx.ring(r.p, hit ? 9 : 6, hit ? [.3, 1.4, 1.6] : [1.5, .6, .15], .7, !hit); }
   update(dt, on) {
     const g = this.g, w = g.world; this.wait -= dt;
-    if (on && this.wait < 0) { const r = this.list.find((q) => !q.on); this.wait = g.storming() ? .9 + Math.random() * .6 : 2.6 + Math.random() * 2; if (r) { const a = g.yaw + (Math.random() - .5) * 1.5, k = 26 + Math.random() * 26, x = g.pos.x + Math.sin(a) * k, z = g.pos.z + Math.cos(a) * k, T = 7, to = V(x, w.over(x, z, 999), z); const deep = g.pos.y < -2; r.p.set(x + Math.sin(a) * 45, deep ? 6 : 62, z + Math.cos(a) * 45); r.v.copy(to).sub(r.p).multiplyScalar(1 / T); r.s = 1.5 + Math.random(); r.m.scale.setScalar(r.s); r.on = r.m.visible = true; } }
+    if (on && this.wait < 0) { const r = this.list.find((q) => !q.on); this.wait = g.storming() ? .9 + Math.random() * .6 : g.goal === 6 ? 1.2 + Math.random() : 2.6 + Math.random() * 2; if (r) { const a = g.yaw + (Math.random() - .5) * 1.5, k = 26 + Math.random() * 26, x = g.pos.x + Math.sin(a) * k, z = g.pos.z + Math.cos(a) * k, T = 7, to = V(x, w.over(x, z, 999), z); const deep = g.pos.y < -2; r.p.set(x + Math.sin(a) * 45, deep ? 6 : 62, z + Math.cos(a) * 45); r.v.copy(to).sub(r.p).multiplyScalar(1 / T); r.s = 1.5 + Math.random(); r.m.scale.setScalar(r.s); r.on = r.m.visible = true; } }
     for (const r of this.list) if (r.on) { r.p.addScaledVector(r.v, dt); r.m.rotation.x += dt * 2; r.m.rotation.y += dt * 1.3; for (let i = 0; i < 2; i++) g.fx.add(r.p.clone().add(V(Math.random() - .5, Math.random() - .5, Math.random() - .5)), V().copy(r.v).multiplyScalar(-.25), lerp(1.2, 2.6, Math.random()), .8, 1, [1, .45, .1]); if (r.p.y < w.over(r.p.x, r.p.z, 999) + .5) { const near = r.p.distanceTo(g.mid); this.boom(r); if (near < 40) g.shake(.5 * (1 - near / 40)); if (near < 4.5) g.hurt(r.p); } }
   }
 }

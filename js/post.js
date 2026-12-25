@@ -83,7 +83,7 @@ export class Post {
         c=mix(c,c*c*(3.-2.*c),.32);
         c*=1.-smoothstep(.16,.62,r2)*.55;
         c=mix(c,vec3(.95,.12,.16),uHurt*smoothstep(.05,.45,r2)*.75);
-        c+=vec3(.5,.85,1.)*uZap*.25+uFlash;
+        c+=vec3(.5,.85,1.)*uZap*.25;c=mix(c,vec3(.62,1.,1.),min(uFlash,1.)*.85);
         c+=(fract(sin(dot(gl_FragCoord.xy+uTime,vec2(12.9898,78.233)))*43758.5453)-.5)*.014;
         gl_FragColor=vec4(c,1.);
       }`);

@@ -152,7 +152,7 @@ export class Beast {
         // Scales soften, then fade to their average, before the gaps between them are thinner than a pixel.
         color: 'vec2 sq=vec2(vObj.z+vObj.x*.6,vObj.y+vObj.x*.5)*uS*3.;vec2 su=sq/12.;vec4 sc=tA(5.,su),sn=tN(5.,su);diffuseColor.rgb*=(.38+1.05*sc.r)*mix(.8,1.04,sn.z);',
         normal: 'normal=bend(normal,su,sn.xy*.8);',
-        emis: 'totalEmissiveRadiance+=vec3(1.,.55,.12)*uHappy*.3+vec3(1.,.3,.03)*uHit*(.22+.16*sin(uTime*9.));' });
+        emis: 'if(uHappy+uHit>.01){float rm=pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),2.2);totalEmissiveRadiance+=vec3(1.,.62,.18)*uHappy*(.02+rm*.9)+vec3(1.,.3,.03)*uHit*(.04+rm*.9)*(1.+.6*sin(uTime*9.));}' /* light on the outline only, so the skin keeps its pattern */ });
       const M = mat(), add = (g, p) => { const x = new THREE.Mesh(g, M); x.castShadow = x.receiveShadow = true; p.add(x); return x; };
       const bones = this.bones = m.bones.map((b) => { const x = new THREE.Bone(); x.position.set(...b.at); x.rotation.x = b.a; return x; }); m.bones.forEach((b, i) => (b.p < 0 ? this.root : bones[b.p]).add(bones[i])); this.bod = bones[0];
       const skin = this.skin = new THREE.SkinnedMesh(m.geo, M); skin.castShadow = skin.receiveShadow = true; this.root.add(skin); this.root.updateMatrixWorld(true); skin.bind(new THREE.Skeleton(bones), skin.matrixWorld); skin.boundingSphere = m.geo.boundingSphere.clone();
@@ -193,8 +193,8 @@ export class Beast {
     if (this.o.all) return this.trail(dt, g);
     const o = this.o, w = g.world, land = o.kind === 'land'; this.t += dt; this.sleep -= dt; const h = this.dist(g.pos), calm = this.friend || !o.hunt; let open = 0, look = 0, dizzy = 0;
     const same = land ? !g.swim && !(g.mount && g.mount.o.kind !== 'land') : g.swim || g.mount?.o.kind === 'sea';
-    if (this.state === 'dead') return;
-    if (!calm && this.state === 'roam' && this.sleep < 0 && (!g.hunter || g.hunter === this) && g.mode === 'play' && same && h < o.hunt && g.safe < 0 && (!o.boss || g.pos.distanceTo(this.homeP) < o.hunt * 1.5)) { this.set('stalk'); g.onHunt(this); }
+    if (this.state === 'dead') return; const shy = !calm && g.ready && !g.ready(this.key), small = shy && !o.boss && g.mount && g.mount.rad > this.rad * 1.6; // before it can be a friend, a hunter rests longer and leaves a much bigger dinosaur alone
+    if (!calm && this.state === 'roam' && this.sleep < 0 && (!g.hunter || g.hunter === this) && g.mode === 'play' && same && !small && h < o.hunt && g.safe < 0 && (!o.boss || g.pos.distanceTo(this.homeP) < o.hunt * 1.5)) { this.set('stalk'); g.onHunt(this); }
     if (calm && !['roam', 'follow'].includes(this.state)) this.set('roam');
     switch (this.state) {
       case 'roam': {
@@ -208,7 +208,7 @@ export class Beast {
       case 'stalk': open = .3; this.steer(g.pos, o.lunge * .42, 2, dt); if (h < o.lunge * .5 + 1) { this.set('aim'); g.audio.roar(o.roar); if (o.boss) g.shake(.6); } if (!same || h > o.hunt * 1.8 || (o.boss && g.pos.distanceTo(this.homeP) > o.hunt * 2)) { this.sleep = 4; this.to.copy(this.homeP); this.set('roam'); } break;
       case 'aim': open = 1; this.steer(g.pos, 0, 3.2, dt); if (this.t > (o.boss ? 1.15 : .85)) this.set('lunge'); break;
       case 'lunge': open = 1; this.steer(g.pos, o.lunge, this.t < .25 ? 1 : .1, dt); this.speed = Math.max(this.speed, o.lunge * smooth(0, .25, this.t)); if (this.mouth.distanceTo(g.mid) < o.hero + (g.mount ? g.mount.rad * .7 : .35)) { g.hurt(this.mouth); this.sleep = 3; this.set('tired'); } if (this.t > (o.boss ? 1.25 : 1)) this.set('tired'); break;
-      case 'tired': dizzy = 1; open = .4 + Math.sin(this.t * 5) * .12; this.speed *= Math.exp(-dt * 4); this.pitch *= Math.exp(-dt * 2); look = 0; if (this.t > (o.boss ? 6.5 : 5)) { this.sleep = 1.6; this.set('roam'); } break;
+      case 'tired': dizzy = 1; open = .4 + Math.sin(this.t * 5) * .12; this.speed *= Math.exp(-dt * 4); this.pitch *= Math.exp(-dt * 2); look = 0; if (this.t > (o.boss ? 6.5 : 5)) { this.sleep = shy ? 16 : 1.6; this.set('roam'); } break;
     }
     this.dizzy = dizzy; this.move(dt, g); this.pose(dt, g, open, look);
   }
