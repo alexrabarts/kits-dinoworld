@@ -10,6 +10,7 @@ export class Gait {
   // Put the feet down where they are now, for example after a jump.
   land(pts) { pts.forEach((p, i) => { const f = this.feet[i]; f.p.copy(p); f.down = true; f.heel = 0; f.up = 0; f.s = 1; }); this.fresh = false; this.kept = true; }
   update(dt, pos, yaw, k, ground) {
+    this.ground = ground;
     const H = this.H * k, ahead = lerp(...this.o.ahead, this.pace), c = Math.cos(yaw), s = Math.sin(yaw), g = Math.sqrt(9.8 * H), o = this.o; if (dt <= 0) return;
     const dx = pos.x - this.at.x, dz = pos.z - this.at.z, jump = Math.hypot(dx, dz) > .6 + 45 * dt; this.at.copy(pos);
     if (this.fresh || (jump && !this.kept)) { this.fresh = false; this.v.set(0, 0, 0); this.speed = 0; for (const f of this.feet) { f.p.set(pos.x + (f.x * c + f.z * s) * k, 0, pos.z + (f.z * c - f.x * s) * k); f.p.y = f.g = ground(f.p.x, f.p.z); f.yaw = yaw + Math.sign(f.x) * o.out; f.down = true; f.up = f.heel = 0; f.s = 1; } this.last = yaw; return; }
@@ -45,4 +46,23 @@ const n = V(), f = V(), t = V(), X = V(), Y = V(), Z = V(), M = new THREE.Matrix
 export function bend(hip, to, a, b, pole, side, q) {
   n.copy(to).sub(hip); const D = clamp(n.length(), Math.abs(a - b) * 1.02 + 1e-4, (a + b) * .9995); n.normalize(); f.copy(pole).multiplyScalar(side).addScaledVector(n, -side * pole.dot(n)).normalize();
   const A = clamp((a * a + D * D - b * b) / (2 * a * D), -1, 1), B = clamp((a * a + b * b - D * D) / (2 * a * b), -1, 1); t.copy(n).multiplyScalar(A).addScaledVector(f, Math.sqrt(1 - A * A)); X.crossVectors(f, n).multiplyScalar(side); Y.copy(t).negate(); X.addScaledVector(Y, -X.dot(Y)).normalize(); Z.crossVectors(X, Y); q.setFromRotationMatrix(M.makeBasis(X, Y, Z)); return side * (Math.PI - Math.acos(B));
+}
+
+// Stand a body with two-bone legs on the feet of a gait. `legs`: { a, b, c } joints (hip, knee, ankle); a sits on `bod`. `shape`: fh is the height of the ankle, F the length from ankle to toes.
+// la, lb are the bone lengths, and ta, tb the angles that the bones have in the rest pose. `raise(i)` lifts one foot, for a stamp, or all of them, for a jump.
+const hip = V(), pole = V(), qb = new THREE.Quaternion(), qa = new THREE.Quaternion(), qf = new THREE.Quaternion(), mi = new THREE.Matrix4(), eu = new THREE.Euler(), AX = V(1, 0, 0);
+export function plant(G, legs, bod, dt, k, shape, raise) {
+  const { fh, F, la, lb, ta = 0, tb = 0 } = shape, reach = (la + lb) * k * .982; bod.updateWorldMatrix(true, false); let low = 0;
+  legs.forEach((l, i) => {
+    // The foot turns with the slope. While it lifts, it turns about its toes.
+    const o = G.feet[i], h = raise ? raise(i) : 0, y = o.yaw, f = F * k * .8, sn = Math.sin(y), cs = Math.cos(y), want = clamp(Math.atan2(G.ground(o.p.x + sn * f, o.p.z + cs * f) - G.ground(o.p.x, o.p.z), f), -.6, .6); if (!o.down || o.tilt === undefined || o.was !== true) o.tilt = o.down || o.tilt === undefined ? want : o.tilt + (want - o.tilt) * damp(14, dt); o.was = o.down;
+    const t = o.tilt, a = o.pitch = Math.max(0, o.heel) - t, fwd = f * (Math.cos(t) - Math.cos(a)) + fh * k * Math.sin(a), p = l.to ||= V(); p.set(o.p.x + fwd * sn, o.p.y + h + f * (Math.sin(t) + Math.sin(a)) + fh * k * Math.cos(a), o.p.z + fwd * cs);
+    if (o.down && !h) { hip.copy(l.a.position); bod.localToWorld(hip); const d = Math.hypot(p.x - hip.x, p.z - hip.z); low = Math.max(low, hip.y - p.y - Math.sqrt(Math.max(.01 * reach * reach, reach * reach - d * d))); }
+  });
+  G.sink = Math.max(low, (G.sink || 0) * Math.exp(-10 * dt)); if (G.sink > 1e-4) { bod.position.y -= Math.min(G.sink / k, G.H * .4); bod.updateWorldMatrix(false, false); }
+  mi.copy(bod.matrixWorld).invert(); bod.getWorldQuaternion(qb).invert();
+  legs.forEach((l, i) => {
+    const o = G.feet[i]; hip.copy(l.to).applyMatrix4(mi); pole.set(Math.sin(o.yaw), 0, Math.cos(o.yaw)).applyQuaternion(qb); const e = bend(l.a.position, hip, la, lb, pole, 1, qa);
+    l.a.quaternion.copy(qa).multiply(qf.setFromAxisAngle(AX, ta)); l.b.quaternion.setFromAxisAngle(AX, e + tb - ta); qa.copy(l.a.quaternion).multiply(l.b.quaternion).invert(); l.c.quaternion.setFromEuler(eu.set(o.pitch, o.yaw, 0, 'YXZ')).premultiply(qb).premultiply(qa);
+  });
 }

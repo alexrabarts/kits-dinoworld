@@ -95,4 +95,4 @@ Run `just stamp` after a change to a script or style file. It puts file versions
 
 ## Models
 
-Scripts for Blender 5 build the boy (`models/boy.py`) and the animals (`models/beasts.py`). Run `just model boy` or `just model beasts`, then `just stamp`. Each script writes a `.bin` file, which the game loads. `models/species.json` is a copy of the sizes in `SPECIES` (`js/beasts.js`); update it when they change.
+Scripts for Blender 5 build the boy (`models/boy.py`), the animals (`models/beasts.py`) and the cave people (`models/folk.py`). Run `just model boy`, `just model beasts` or `just model folk`, then `just stamp`. Each script writes a `.bin` file, which the game loads. `models/species.json` is a copy of the sizes in `SPECIES` (`js/beasts.js`); update it when they change.

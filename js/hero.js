@@ -61,6 +61,7 @@ export class Hero {
   remove() { this.root.removeFromParent(); this.root.traverse((o) => { if (!Object.values(BOY).includes(o.geometry)) o.geometry?.dispose(); o.material?.dispose(); o.skeleton?.dispose(); }); }
   // mode: idle, run, air, swim or ride. Call this first, then put the root in its place, then call place().
   update(dt, mode, sp, pitch, turn) {
+    if (this.floating) mode = 'air'; // the light of the mother ship lifts him
     const foot = mode === 'run' || mode === 'idle'; if (mode === 'idle') mode = 'run'; if (mode !== this.mode) { for (const o of this.old) o[1].copy(o[0].quaternion); this.mix = 0; if (this.mode === 'air' && foot) this.dipV = -1.15; this.mode = mode; this.landing = foot; }
     this.dt = dt; this.foot = foot; this.sp = sp; this.pitch = pitch; this.turn = turn; this.t += dt; this.ph += dt * (4.5 + sp * .35); this.mix = Math.min(1, this.mix + dt / (foot ? .13 : .22)); this.wave = Math.max(0, this.wave - dt); this.u.uHit.value *= Math.exp(-dt * 5); if (dt > 0) { this.acc += (clamp((sp - this.was) / dt / 30, -1, 1) - this.acc) * damp(9, dt); this.was = sp; } this.dipV += (-this.dip * 260 - this.dipV * 19) * dt; this.dip += this.dipV * dt;
     this.u.uFlow.value += ((foot && sp < .4 ? .06 : clamp(sp / 16, .1, 1)) - this.u.uFlow.value) * damp(4, dt); this.mask.visible = mode === 'swim' || !!this.wet; for (const x of this.fins) x.visible = mode === 'swim'; this.blink -= dt; for (const l of this.lids) l.rotation.x = lerp(-.8, .62, clamp(1 - Math.abs(this.blink - .08) / .08)); if (this.blink < 0) this.blink = 2 + Math.random() * 3;
@@ -68,7 +69,7 @@ export class Hero {
   // `ground` gives the height of the land. It is not needed in the water or on an animal.
   place(ground) {
     const { dt, foot, mode, sp, turn, t, gait: G, wave } = this; if (dt === undefined) return; const R = this.root, B = this.body, g = this.p, k = damp(12, dt), L = (n, v, r = k) => (g[n] = g[n] === undefined ? v : g[n] + (v - g[n]) * r);
-    if (foot) { if (this.landing && ground) { R.updateMatrixWorld(true); G.land(this.legs.map(([, , c]) => { a0.set(0, 0, BALL).applyMatrix4(c.matrixWorld); a0.y = ground(a0.x, a0.z); return a0.clone(); })); this.landing = false; } G.update(dt, R.position, R.rotation.y, 1, ground); } else G.reset();
+    if (foot) { if (this.landing && ground) { R.updateMatrixWorld(true); G.land(this.legs.map(([, , c]) => { a0.set(0, 0, BALL).applyMatrix4(c.matrixWorld); a0.y = ground(a0.x, a0.z); return a0.clone(); })); this.landing = false; } if (ground) G.update(dt, R.position, R.rotation.y, 1, ground); } else G.reset();
     const run = foot ? G.pace : 0, go = foot ? clamp(G.speed / 1.6) : 0, sw = foot ? G.swing : 0, bob = foot ? G.bob : 0, still = foot ? 1 - go : 0, f = this.ph, s = Math.sin(f), br = Math.sin(t * 1.9), sway = Math.sin(t * .55) * still, look = Math.sin(t * .37) * Math.sin(t * .23 + 1) * still;
     // How the body leans, turns and rises. az: arms out from the side.
     const P = { bx: 0, by: TALL, bz: 0, cx: 0, a0: [0, 0], a1: [-.25, -.25], az: .13, l0: [0, 0], l1: [.05, .05], hx: 0, hz: 0 };
