@@ -10,6 +10,7 @@ const out = all(/'([A-Z][^'\n<>{}=;]*[.!?])'/g).map((m) => m[1]); // plain text 
 for (const [k, n] of Object.entries(kinds)) { out.push(`${n}!`, `${n} is your friend!`, `You need ${n}!`, `Now ride ${n}!`, `Cavemen are throwing spears at the ${n}!`, `You saved the ${n}!`); if (can[k]) out.push(`${n} can ${can[k]}!`, `It can ${can[k]}!`); }
 for (let i = 2; i <= all(/\d+/g, src.match(/LEVELS = \[([^\]]*)\]/)[1]).length; i++) out.push(`Level ${i}!`); for (const t of Object.values(up)) out.push(`${t}!`);
 for (const [, a, b] of all(/\['([^']*)', '([^']*)'\]/g, src.match(/HELLO = (\[.*\]);/)[1])) out.push(a, `${b}!`);
+for (const [, n] of all(/'(\w+)'/g, src.match(/NAMES = \[([^\]]*)\]/)[1])) out.push(`${n}!`);
 out.push('Hooray!', 'Wow!', 'You run even faster!', 'A baby Kitosaurus!', 'You did it!', 'Look out!', 'Megalodon is your friend!', 'The rest is under the sea!', 'Walk into the water and swim.', 'Hold the down button to dive to the light beam!', 'Hold the down key to dive to the light beam!', 'Dodge it, then feed it!', 'Feed it to make a friend!', 'The ones with flowers are our friends!', 'Zap the ones with red paint!', 'A friend left', '1', '2', '3', '4');
 const by = new Map(); for (const t of out) for (const s of split(t)) if (key(s).length > (/\d/.test(s) ? 0 : 1) && !/WebG/.test(s) && !by.has(key(s))) by.set(key(s), s);
 if (process.argv.includes('--check')) {

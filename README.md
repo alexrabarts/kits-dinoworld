@@ -4,7 +4,9 @@ A 3D browser game for children: explore a dinosaur island, travel through glowin
 
 ## Play
 
-Play online at https://alexrabarts.github.io/kits-dinoworld/, or run `just run` and open http://localhost:8124. The page loads three.js 0.180.0 from jsDelivr, so it needs an internet connection. It draws with WebGPU, and with WebGL 2 in Safari, on every iPad and iPhone, and on a browser that has no WebGPU. Add `?webgl` to the address to force WebGL. On a tablet, use "Add to Home Screen" for a full-screen game.
+Play online at https://alexrabarts.github.io/kits-dinoworld/, or run `just run` and open http://localhost:8124. The page loads three.js 0.180.0 from jsDelivr, so the first visit needs an internet connection. It draws with WebGPU, and with WebGL 2 in Safari, on every iPad and iPhone, and on a browser that has no WebGPU. Add `?webgl` to the address to force WebGL.
+
+On a tablet, use "Add to Home Screen" for a full-screen game with its own icon. After the first complete load the browser keeps a copy, so the game also starts with no internet. Games for two players still need a connection. On an iPad, the Home Screen game keeps its own saved game, apart from the one in Safari.
 
 | Action | Tablet | Keyboard and mouse | Gamepad |
 |---|---|---|---|
@@ -19,6 +21,8 @@ Play online at https://alexrabarts.github.io/kits-dinoworld/, or run `just run` 
 | Get off | Get off button | Q | B |
 | Make the animal roar, toot or squawk | Yellow button | R | Left shoulder |
 | Zap | Zap button | F or click | X |
+| Open or close the camera | Camera button | T | Left trigger |
+| Take the photo | Red button | E, or Space on foot | A or Y |
 | Dino book | Book button | B | |
 | Hear the goal again | Tap the goal | H or click the goal | |
 | Pause / mute / invert up and down | Buttons | P / M / I | |
@@ -42,7 +46,13 @@ Stand near an animal and it turns to face you. Hold the button to aim. A ring ma
 
 The first ride on each kind of animal is a wild one. It bucks, and you slide to one side. Push the other way, and stay in the green part until it is calm. A fall costs nothing: climb on again, and the next try is easier. After that, every animal of that kind lets you ride.
 
-Eggs hatch too. At 3, 9, 16, 24 and 32 eggs a baby comes out and follows you: Triceratops, Parasaurolophus, Velociraptor, Ankylosaurus and T. rex. Babies fetch favourite foods.
+## The baby camp
+
+Eggs hatch. At 3, 6, 9, 12, 16, 20, 24 and 32 eggs a baby comes out, and you choose its name. The babies live in a camp near the start. Two of them can walk with you, and they fetch favourite foods. A name tag with a leaf or a piece of meat means that the baby is hungry. After four meals it is grown up. The names stay on the device: the other player never gets them.
+
+## Photos
+
+Open the camera and look for an animal. A photo gets one to three stars: get near, put the animal in the middle with its head in the picture, and wait until it looks at you or does something. The dino book keeps the best photo of each kind, on the device only.
 
 ## The story
 
@@ -94,7 +104,10 @@ Animals become ready to be friends one kind at a time, as the story needs them. 
 - `js/textures.js`: grass, forest floor, sand, rock, bark, scales, ripples and leaves, all drawn on the GPU at the start. There are no image files.
 - `js/post.js`: light shafts, sun rays, ambient occlusion, bloom and the colour grade.
 - `js/beasts.js`: the animals. `SPECIES` holds their shape, colours, size, behaviour and facts.
-- `js/feed.js`: throwing food, the ring, favourite foods, and the babies from the eggs.
+- `js/feed.js`: throwing food, the ring, and favourite foods.
+- `js/camp.js`: the babies, their camp, names and meals.
+- `js/photo.js`: the camera, the stars and the album.
+- `sw.js`, `manifest.webmanifest`: the copy for play with no internet, and the Home Screen game. A new version replaces the old copy only when every file of it has arrived.
 - `js/buck.js`: the first ride on each kind of animal. `g.buck.tame` holds one bit for each kind.
 - `js/map.js`: the shape of the whole map: ground height, caves, limits, lava and the way from place to place. It draws nothing.
 - `js/caverns.js`: the inside of the caves and their mouths.

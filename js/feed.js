@@ -1,9 +1,8 @@
 // Making friends: pick up the food that an animal likes, aim at its mouth, and let go when the ring is green.
 // A miss is never lost: the animal eats the food from the ground, and likes the hero a little more.
-// Also the babies: some eggs hatch, and the little one follows the hero and sniffs out food.
 import * as THREE from 'three';
 import { uw } from './water.js';
-import { Beast, SPECIES } from './beasts.js';
+import { SPECIES } from './beasts.js';
 import { V, ball, clamp, damp, merge, rod, tint } from './geo.js';
 
 const RED = [.85, .06, .1], LEAF = [.16, .5, .1], SILVER = [.45, .62, .72], MEAT = [.72, .2, .12], BONE = [.92, .86, .7];
@@ -16,8 +15,6 @@ const model = {
 const LIKES = { triceratops: 'ferns', parasaurolophus: 'ferns', ankylosaurus: 'ferns', alamosaurus: 'ferns', pachycephalosaurus: 'melon', trex: 'meat', carnotaurus: 'meat', velociraptor: 'meat' }, WORD = { berries: 'berries', ferns: 'ferns', melon: 'a melon', fish: 'fish', meat: 'meat' };
 const likes = (b) => LIKES[b.key] || (b.o.all ? 'melon' : 'fish'), plain = (b) => ({ ferns: 'berries', melon: 'berries', meat: 'fish', fish: 'meat' }[likes(b)]); // the plain food never runs out
 const REACH = 12, NEAR = 30, TALL = 7, BAG = 6;
-// How many eggs the hero has found when a baby hatches
-const CHICKS = [[3, 'triceratops', .17, 'A baby Triceratops!'], [9, 'parasaurolophus', .16, 'A baby Parasaurolophus!'], [16, 'velociraptor', .5, 'A baby Velociraptor!'], [24, 'ankylosaurus', .19, 'A baby Ankylosaurus!'], [32, 'trex', .13, 'A baby Tyrannosaurus rex!']];
 const $ = (id) => document.getElementById(id), HEART = 'M12 21S2.500 14.700 2.500 8.300A5.300 5.300 0 0 1 12 5.200a5.300 5.300 0 0 1 9.500 3.100C21.500 14.700 12 21 12 21z';
 const t1 = V(), t2 = V(), t3 = V(), t4 = V(), t5 = V();
 
@@ -85,18 +82,4 @@ export class Feeding {
   clear() { this.cancel(); this.b = this.fly = this.crumb = null; this.bag = {}; this.hinted = this.told = this.liked = false; this.snack.visible = this.held.visible = false; for (const i of this.items) i.on = i.m.visible = false; }
 }
 
-export class Chicks {
-  constructor(g, scene, feed) { this.g = g; this.feed = feed; this.list = CHICKS.map(([at, key, k, say], i) => { const b = new Beast(scene, key, V(0, 0, 0), i + 2); if (b.stars) { scene.remove(b.stars); b.stars = null; } b.friend = b.ridden = true; b.full = k; b.neck?.[2].scale.setScalar(1.35); b.root.visible = false; return { at, b, say, out: false, i }; }); }
-  born(p) { const g = this.g, c = this.list.find((q) => !q.out && g.eggs >= q.at); if (!c) return; c.out = true; c.b.pos.copy(p); c.b.yaw = Math.atan2(g.pos.x - p.x, g.pos.z - p.z); c.b.size(.03); c.b.happy = 2.5; g.audio.shell(); g.audio.roar(2.6); g.fx.burst(p, 40, { kind: 1, col: [1, .95, .8], size: .6, spd: 7 }); g.say(c.say, 'It wants to follow you', `${c.say} It wants to follow you!`, 4200); }
-  update(dt, live) {
-    const g = this.g, m = g.mount, w = g.world, away = g.swim || (m && m.o.kind !== 'land') || !live; let n = 0; for (const c of this.list) {
-      const b = c.b; if (g.eggs < c.at) { c.out = false; b.root.visible = false; continue; } if (!c.out) { c.out = true; b.size(b.full); b.root.visible = false; } const i = n++; // a loaded game: they are here already
-      if (away && live) { if (b.root.visible) { b.root.visible = false; g.fx.burst(b.pos, 8, { kind: 2, col: [.8, .75, .6], size: .5, spd: 2 }); } continue; } if (!live) { if (b.root.visible) b.pose(dt, g, 0, 1); continue; }
-      const back = 2 + i * .9 + (m ? m.rad * 2 + m.o.len * .35 : 0), side = (i % 2 ? 1 : -1) * (.9 + (m ? m.rad : 0)); t1.set(g.pos.x - Math.sin(g.yaw) * back + Math.cos(g.yaw) * side, 0, g.pos.z - Math.cos(g.yaw) * back - Math.sin(g.yaw) * side); let far = Math.hypot(b.pos.x - t1.x, b.pos.z - t1.z);
-      if (!b.root.visible || far > 24 || Math.abs(b.pos.y - g.pos.y) > 9) { if (w.height(t1.x, t1.z) < .2 || g.air) { b.root.visible = far < 24 && b.root.visible; continue; } b.pos.copy(t1); b.pos.y = w.height(t1.x, t1.z); b.yaw = g.yaw; b.root.visible = true; b.gait?.reset(); far = 0; }
-      const food = !m && this.feed.items.find((q) => q.on && q.m.position.distanceTo(g.pos) < 11 && Math.abs(q.m.position.y - g.pos.y) < 3); if (food && i === n - 1) { t1.copy(food.m.position); far = Math.hypot(b.pos.x - t1.x, b.pos.z - t1.z) + 1; if (far < 1.7) { this.feed.take(food, true); b.happy = 1.2; } }
-      b.size(b.k + (b.full - b.k) * damp(3, dt)); const rest = far < (g.speed > 1 ? .7 : 1.8) || b.happy > 0; b.steer(rest ? g.pos : t1, rest ? 0 : Math.min(16, 1.5 + far * 1.9), rest ? 2 : 6, dt); if (rest && Math.random() < dt * .05) { b.happy = 1.4; g.audio.roar(3); } b.dizzy = 0; b.move(dt, g); b.pose(dt, g, b.happy > 0 ? Math.max(0, Math.sin(b.happy * 9)) * .7 : 0, rest ? 1 : 0);
-    } }
-  clear() { for (const c of this.list) { c.out = false; c.b.root.visible = false; } }
-}
 export { likes, SPECIES };
