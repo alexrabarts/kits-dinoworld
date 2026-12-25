@@ -25,7 +25,7 @@ Play online at https://alexrabarts.github.io/kits-dinoworld/, or run `just run` 
 
 ## Play together
 
-Two devices can share one island. On the first, press **Play together**, then **Start a game**. On the second, press **Play together** and type the six-letter code, or open the link that **Send the link** makes. The first player is the boy. The second player is a girl, a little taller, with brown ringlets. Eggs, friends and story steps are shared. The game saves on the first device only.
+Two devices can share one island. On the first, press **Play together**, then **Start a game**. On the second, point the camera at the QR code and open the link, then press **Join**. You can also press **Play together** and type the six-letter code, or open the link that **Send the link** makes. The first player is the boy. The second player is a girl, a little taller, with brown ringlets. Eggs, friends and story steps are shared. The game saves on the first device only.
 
 Both players can ride one animal. The first one steers. The second one presses **Ride behind your friend**, sits behind, and can look round, zap and make the animal roar. When the first one gets off, the second one steers. Flyers and swimmers never stand still, so press **Pause**, then **Go to my friend**, to get on one from anywhere. Nobody can sit behind on the mother ship or the robot T. rex.
 
@@ -106,6 +106,7 @@ Animals become ready to be friends one kind at a time, as the story needs them. 
 - `js/finale.js`: fireworks, the parade, the cave and the extra laser targets.
 - `js/baddies.js`: the robot T. rex, the egg thief, the crab and the robot sharks.
 - `js/main.js`: input, rules, camera, HUD and saving. `GOALS` and `LEVELS` set the order and pace.
+- `js/qr.js`: draws the QR code that joins a game. It needs no library.
 - `js/net.js`: two-player games. One player moves each animal at a time; progress only grows, so it merges in any order.
 - `js/audio.js`: synthesised sound and music, and the recorded voice.
 - `js/words.js`: cuts a spoken line into sentences.

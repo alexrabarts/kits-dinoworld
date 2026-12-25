@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { GPU, canvas, lost as gpuLost, refresh, renderer, shader, target } from './gfx.js';
 import { Net, LOOKS, tidy } from './net.js';
+import { drawQR } from './qr.js';
 import { CRY } from './audio.js';
 import { U, SUN, Caustics, makeSurface, updateMood, setMood, light, WATER } from './water.js';
 import { Post } from './post.js';
@@ -320,17 +321,18 @@ function merge(d) { // Add what a friend found. Progress only ever grows, so the
 function welcome(d) { hero.dress(LOOKS[net.id]); reset(); if (d && Number.isFinite(d.xp) && Number.isInteger(d.goal) && d.goal >= 0) { load(d); g.xp = Math.min(g.xp, 1e5); g.zapped = Number.isInteger(g.zapped) ? g.zapped : 0; } net.merging = true; merge(d); g.hearts = HEARTS; const s = GOALS[g.goal]; $('restart').hidden = $('again').hidden = true; shout('Playing together!', s.text, 3500); audio.say('You are playing together!'); }
 function lost() { g.mode = 'pause'; screen('friends'); $('fr-pick').hidden = $('fr-room').hidden = true; $('fr-say').textContent = 'The game with your friend ended.'; $('fr-back').textContent = 'OK'; g.over = true; }
 const WHY = { 'peer-unavailable': 'No game has that code. Check it and try again.', full: 'That game is full.', timeout: 'Could not reach that game. Try again.', closed: 'Could not reach that game. Try again.' };
-const link = () => `${location.origin}${location.pathname}?join=${net.code}`;
-function status(t) { $('fr-pick').hidden = net.on; $('fr-room').hidden = !net.on; if (net.on) { $('fr-code').textContent = net.code; $('fr-share').hidden = net.guest; } $('fr-say').textContent = t ?? (!net.on ? 'Start a game, then give the code to a friend.' : net.count > 1 ? 'Your friend is here!' : 'Give a friend this code, or send the link.'); $('fr-back').textContent = net.on ? 'Go to the island' : 'Back'; $('meet').hidden = !(net.on && net.count > 1); }
+const HERE = /^(localhost|127\.|\[::1\])/.test(location.hostname) ? 'https://alexrabarts.github.io/kits-dinoworld/' : location.origin + location.pathname; // another device cannot open an address on this computer
+const link = () => `${HERE}?join=${net.code}`;
+function status(t) { $('fr-pick').hidden = net.on; $('fr-room').hidden = !net.on; if (net.on) { $('fr-code').textContent = net.code; $('fr-share').hidden = net.guest; const q = $('fr-qr'); q.hidden = net.guest || net.count > 1; if (!q.hidden && q.dataset.code !== net.code) { drawQR(q, link()); q.dataset.code = net.code; } } $('fr-say').textContent = t ?? (!net.on ? 'Start a game, then give the code to a friend.' : net.count > 1 ? 'Your friend is here!' : 'Point the camera of the other device at the square. Or type the code there.'); $('fr-back').textContent = net.on ? 'Go to the island' : 'Back'; $('meet').hidden = !(net.on && net.count > 1); }
 function together() { if (g.mode === 'play') g.mode = 'pause'; screen('friends'); status(); }
 async function link2(f, busy) { for (const id of ['fr-host', 'fr-join']) $(id).disabled = true; status(busy); try { await f(); status(); } catch (e) { status(WHY[e.type] || WHY[e.message] || 'Could not connect. Check the internet and try again.'); } finally { for (const id of ['fr-host', 'fr-join']) $(id).disabled = false; } }
 $('fr-host').onclick = () => { audio.start(); link2(() => net.host(), 'Starting a game…'); };
 $('fr-form').onsubmit = (e) => { e.preventDefault(); const c = tidy($('fr-in').value); $('fr-in').value = c; $('fr-in').blur(); if (c.length < 6) { status('The code has 6 letters.'); return; } audio.start(); link2(() => net.join(c), 'Looking for your friend…'); };
 $('fr-share').onclick = async () => { const d = { title: "Kit's Dinoworld", text: `Play Kit's Dinoworld with me! The code is ${net.code}`, url: link() }; try { if (navigator.share) await navigator.share(d); else { await navigator.clipboard.writeText(d.url); status('The link is copied. Send it to a friend.'); } } catch (e) { if (e.name !== 'AbortError') status(link()); } };
-$('fr-back').onclick = () => { if (g.over) { location.replace(location.pathname); return; } if (net.on || g.mode === 'pause') play(); else { screen('title'); } };
+$('fr-back').onclick = () => { if (g.over) { location.replace(location.pathname); return; } if (net.on || g.mode === 'pause') play(); else { $('fr-host').hidden = false; screen('title'); } };
 $('meet').onclick = () => { const m = net.nearest(); play(); if (!m) return; if (g.mount) getOff(); if (m.mode === 'ride' && m.mount >= 0 && !g.mount) { behind(g.beasts[m.mount]); return; } const deep = world.height(m.pos.x, m.pos.z) < -.85; g.pos.set(m.pos.x + 1.5, 0, m.pos.z); world.hold(g.pos); const h = world.height(g.pos.x, g.pos.z); g.swim = deep && h < -.85; g.pos.y = g.swim ? clamp(m.pos.y, h + .6, -.5) : Math.max(h, 0); g.air = false; g.vy = g.speed = g.pitch = 0; g.safe = 3; snap(); };
 $('tog').onclick = $('tog2').onclick = together;
-{ const c = tidy(new URLSearchParams(location.search).get('join')); if (c) { history.replaceState(null, '', location.pathname); $('fr-in').value = c; together(); status('Your friend sent you a code. Press Join.'); invited = true; } }
+{ const c = tidy(new URLSearchParams(location.search).get('join')); if (c) { history.replaceState(null, '', location.pathname); $('fr-in').value = c; together(); $('fr-host').hidden = true; status('Your friend sent you a code. Press Join.'); invited = true; } }
 $('play').onclick = play; $('resume').onclick = play; $('keep').onclick = play; $('shut').onclick = play; $('again').onclick = reset; $('restart').onclick = reset; $('snd').onclick = (e) => { sound(); e.currentTarget.blur(); }; $('pz').onclick = pause; $('bk').onclick = book; $('cry').onclick = (e) => { cry(); e.currentTarget.blur(); }; $('act').onclick = (e) => { act(); e.currentTarget.blur(); }; $('off').onclick = (e) => { getOff(); e.currentTarget.blur(); };
 document.addEventListener('visibilitychange', () => { if (document.hidden) { audio.c?.suspend(); if (g.mode === 'play') pause(); } else audio.c?.resume(); });
 try { load(JSON.parse(localStorage.getItem(SAVE))); } catch { /* storage can be blocked */ }
