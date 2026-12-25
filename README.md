@@ -39,6 +39,8 @@ Stand near an animal and it turns to face you. Hold the button to aim. A ring ma
 - The second animal of a kind trusts you twice as fast.
 - Some animals are different. A Velociraptor runs around you and leaps for the food. An Alamosaurus must lower its head first. T. rex roars as it opens its mouth.
 
+The first ride on each kind of animal is a wild one. It bucks, and you slide to one side. Push the other way, and stay in the green part until it is calm. A fall costs nothing: climb on again, and the next try is easier. After that, every animal of that kind lets you ride.
+
 Eggs hatch too. At 3, 9, 16, 24 and 32 eggs a baby comes out and follows you: Triceratops, Parasaurolophus, Velociraptor, Ankylosaurus and T. rex. Babies fetch favourite foods.
 
 ## The story
@@ -91,6 +93,7 @@ Animals become ready to be friends one kind at a time, as the story needs them. 
 - `js/post.js`: light shafts, sun rays, ambient occlusion, bloom and the colour grade.
 - `js/beasts.js`: the animals. `SPECIES` holds their shape, colours, size, behaviour and facts.
 - `js/feed.js`: throwing food, the ring, favourite foods, and the babies from the eggs.
+- `js/buck.js`: the first ride on each kind of animal. `g.buck.tame` holds one bit for each kind.
 - `js/map.js`: the shape of the whole map: ground height, caves, limits, lava and the way from place to place. It draws nothing.
 - `js/caverns.js`: the inside of the caves and their mouths.
 - `js/journey.js`: the fire temple, the volcano shrine, the sunken city, the star stones and the star gate. `g.trip` holds one bit for each step.

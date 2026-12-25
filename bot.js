@@ -3,6 +3,7 @@ const c = (v) => Math.max(-1, Math.min(1, v));
 export function attach(g) {
   let n = 0;
   g.bot = (walk) => {
+    if (g.buck.on) { n++; if (n % 14 === 0) g.lag = g.buck.lean; const k = g.lag || 0; return { x: Math.abs(k) > .25 ? -Math.sign(k) : 0, y: 0 }; } // a first ride: push the other way, a little late like a person
     n++; const h = g.hunter, m = g.mount, L = g.lockNow(), T = g.target; let t = h ? h.pos : g.way(g.now().at()), i = { x: 0, y: 0, z: g.goal === 6, act: n % 20 === 0 && !!g.target?.go && !(m && g.target.b?.friend) && !(g.target.b?.friend && (g.goal > 6 || g.goal === 5 || g.goal === 4)) };
     if (T?.feed && (L ? T.b.key === L.key : [1, 14, 15, 16].includes(g.goal))) return { x: 0, y: 0, z: false, act: n % 4 === 0 }; // stand still and throw: act() waits for the green ring
     if (L) { i.off = !!m && m.key !== L.key; i.act = n % 20 === 0 && !!T?.go && (T.label === L.act || (!m && T.b?.key === L.key)); if (T?.go && T.label === L.act) return { ...i, x: 0, y: 0 }; } else {
@@ -25,7 +26,7 @@ export function run(limit = 1500, until = 16) {
 // Play the finale from a full book: the parade, the ship, the rock storm, the cave, the egg and the ride on the secret friend.
 export function finish(limit = 400) {
   const g = window.game, log = []; g.frozen = true; if (g.mode === 'title') document.getElementById('play').click(); let t = 0, s = -1, n = 0, away = 0;
-  g.bot = (walk) => { n++; const m = g.mount, G = g.goal, gap = Math.hypot(g.robo.pos.x - g.pos.x, g.robo.pos.z - g.pos.z), far = G === 23 && m && (away = gap < 14 ? 1 : gap > 32 ? 0 : away), tgo = !!g.target?.go && !(G === 20 && /mother ship/.test(g.target.label)), act = n % 30 === 0 && tgo, at = far ? { x: g.pos.x * 2 - g.robo.pos.x, y: 14, z: g.pos.z * 2 - g.robo.pos.z } : G === 20 ? g.cave.eggP : g.goals[G].at(); if (!at) return { x: 0, y: 0, z: true };
+  g.bot = (walk) => { if (g.buck.on) return { x: Math.abs(g.buck.lean) > .25 ? -Math.sign(g.buck.lean) : 0, y: 0 }; n++; const m = g.mount, G = g.goal, gap = Math.hypot(g.robo.pos.x - g.pos.x, g.robo.pos.z - g.pos.z), far = G === 23 && m && (away = gap < 14 ? 1 : gap > 32 ? 0 : away), tgo = !!g.target?.go && !(G === 20 && /mother ship/.test(g.target.label)), act = n % 30 === 0 && tgo, at = far ? { x: g.pos.x * 2 - g.robo.pos.x, y: 14, z: g.pos.z * 2 - g.robo.pos.z } : G === 20 ? g.cave.eggP : g.goals[G].at(); if (!at) return { x: 0, y: 0, z: true };
     const dx = at.x - g.pos.x, dy = at.y - g.pos.y, dz = at.z - g.pos.z, a = Math.atan2(dx, dz); let e = a - g.yaw; e = Math.atan2(Math.sin(e), Math.cos(e));
     if (!m) { const near = G === 20 && g.pos.z < at.z + 3; return { x: 0, y: .5, wx: near || (tgo && G !== 19) ? 0 : Math.sin(a), wz: near || (tgo && G !== 19) ? 0 : Math.cos(a), act }; }
     return { x: c(-e * 2), y: c(Math.atan2(dy, Math.hypot(dx, dz)) / .95), aim: true, z: G === 18 || G === 19 || G === 23, act: (G === 20 || G === 17) && act, off: (G === 20 && Math.hypot(dx, dz) < 14 && dz < -4) || G === 21 || (G === 22 && m === g.ship), b: false }; };
