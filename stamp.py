@@ -10,12 +10,12 @@ root = pathlib.Path(__file__).parent
 page = root / "index.html"
 old = page.read_text()
 version = lambda f: hashlib.sha256((root / f).read_bytes()).hexdigest()[:10]
-files = sorted(f"js/{p.name}" for p in (root / "js").glob("*.js"))
+files = sorted(f"js/{p.name}" for p in (root / "js").glob("*.js")) + sorted(f"models/{p.name}" for p in (root / "models").glob("*.bin"))
 
 
 def imports(m):
     data = json.loads(m[2])
-    keep = {k: v for k, v in data["imports"].items() if not k.startswith("./js/")}
+    keep = {k: v for k, v in data["imports"].items() if not k.startswith(("./js/", "./models/"))}
     data["imports"] = keep | {f"./{f}": f"./{f}?v={version(f)}" for f in files}
     return m[1] + json.dumps(data, separators=(",", ":")) + m[3]
 

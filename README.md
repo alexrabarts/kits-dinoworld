@@ -92,3 +92,7 @@ Run `just stamp` after a change to a script or style file. It puts file versions
     await import('./bot.js').then(m => m.run())
 
 `m.finish()` plays the finale and the boss. It needs a game with a full book.
+
+## Models
+
+The boy is built by a script, `models/boy.py`, with Blender 5. Run `just model boy`, then `just stamp`. The script writes `models/boy.bin`, which the game loads.

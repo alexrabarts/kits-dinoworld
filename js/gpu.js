@@ -112,7 +112,7 @@ const kind = (Base) => class extends Base {
 };
 const Standard = kind(G.MeshStandardNodeMaterial), Physical = kind(G.MeshPhysicalNodeMaterial);
 function place(o, us) { // moves each point, then puts it where its copy stands
-  const src = join('uniform float uTime;', o.vpars), l = lines(o.vert || ''); return T.Fn((b) => { const s = new Shader(src, names(src, us, VERTEX), 'v'), t = T.positionGeometry.toVar(); s.run(l, new Map([['transformed', t]])); if (!b.geometry.hasAttribute('iM0')) return t;
+  const src = join('uniform float uTime;', o.vpars), l = lines(o.vert || ''); return T.Fn((b) => { const s = new Shader(src, names(src, us, VERTEX), 'v'), t = T.positionGeometry.toVar(); s.run(l, new Map([['transformed', t]])); if (b.object.isSkinnedMesh) return T.positionLocal.add(t.sub(T.positionGeometry)); if (!b.geometry.hasAttribute('iM0')) return t;
     const m = inst(), c = m.kitCols.map((q) => q.xyz), n = T.normalLocal.div(T.vec3(c[0].dot(c[0]), c[1].dot(c[1]), c[2].dot(c[2]))).toVar(); T.normalLocal.assign(c[0].mul(n.x).add(c[1].mul(n.y)).add(c[2].mul(n.z))); return c[0].mul(t.x).add(c[1].mul(t.y)).add(c[2].mul(t.z)).add(c[3]); })(); }
 export function lit(mat, o) {
   const m = new (mat.isMeshPhysicalMaterial ? Physical : Standard)(); for (const k in mat) if (!/^(uuid|type|id|version|onBefore|customProgram)/.test(k) && typeof mat[k] !== 'function') m[k] = mat[k];

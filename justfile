@@ -10,3 +10,7 @@ stamp:
 test:
     for f in js/*.js; do node --check --input-type=module < "$f" || exit 1; done
     python3 stamp.py --check
+
+# Build a model with Blender: `just model boy`. Then run `just stamp`
+model name:
+    /Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup -P models/{{name}}.py
