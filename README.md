@@ -12,6 +12,7 @@ Play online at https://alexrabarts.github.io/kits-dinoworld/, or run `just run` 
 | Look round | Drag on the right side | Drag with the mouse | |
 | Zoom | Pinch | Mouse wheel | |
 | Jump, or go fast when riding or swimming | Jump / Fast button | Space or Shift | A |
+| Jump again in the air | Jump button again | Space or Shift again | A again |
 | Swim or fly up and down | Up and Down buttons, or the stick | Up and down keys | Left stick |
 | Ride, use | Tap, or the action button | E | Y |
 | Throw food | Hold the action button or the mouth, let go on green | Hold E, let go on green | Hold Y, let go on green |
