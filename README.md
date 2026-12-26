@@ -112,6 +112,7 @@ Animals become ready to be friends one kind at a time, as the story needs them. 
 - `js/camp.js`: the babies, their camp, names and meals.
 - `js/photo.js`: the camera, the stars and the album.
 - `js/hats.js`: the models and pictures of the hats, and the colours. `js/wear.js`: the screen to put them on, what unlocks them, and where a hat sits on each baby.
+- `index.html` holds the loading bar, because it must work before the scripts arrive. `stamp.py` gives it the number of scripts and the size of the models. `part()` in `js/main.js` moves it.
 - `js/race.js`: the three races. The courses, the rings, the clock, the stars and the best times.
 - `js/cliff.js`: the climb to call the mother ship. The rock, the pull-ups, the Carnotaurus that bites the seat of his shorts, and the scenes before and after.
 - `js/night.js`: day and night. The clock, the fireflies, the camp lamps, sleep on the straw bed, and three animals that only come out at night (`just model beasts --night`).

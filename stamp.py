@@ -22,6 +22,11 @@ def imports(m):
 
 new = re.sub(r'(<script type="importmap">)(.*?)(</script>)', imports, old, flags=re.S)
 new = re.sub(r'"(js/main\.js|css/style\.css)(\?v=\w+)?"', lambda m: f'"{m[1]}?v={version(m[1])}"', new)
+# What the loading bar waits for: our scripts and three.js, and the models that the game needs before it can start.
+late = {"girl.bin", "voice.bin"}
+need = {"files": len(list((root / "js").glob("*.js"))) + 1, "bytes": sum(p.stat().st_size for p in (root / "models").glob("*.bin") if p.name not in late)}
+for name, n in need.items():
+    new = re.sub(rf'(id="play"[^>]*data-{name}=")\d+', lambda m: m[1] + str(n), new)
 if "--check" in sys.argv:
     sys.exit("index.html is out of date: run `just stamp`" if new != old else 0)
 page.write_text(new)

@@ -19,7 +19,7 @@ svg{display:block;width:100%;height:100%;fill:currentColor}.ln{fill:none;stroke:
 button{font:inherit;color:inherit;border:0;cursor:pointer;touch-action:manipulation}
 .go{font-size:30px;line-height:1;color:#40210a;background:var(--sun);padding:19px 46px 20px;border-radius:99px;box-shadow:0 6px 0 #c87a10,0 14px 30px #24120880;transition:transform .12s,box-shadow .12s}
 .go:hover{transform:translateY(-2px);box-shadow:0 8px 0 #c87a10,0 18px 34px #24120880}.go:active{transform:translateY(5px);box-shadow:0 1px 0 #c87a10}
-.go:disabled{background:#f6e7c8;color:#6b3a14;box-shadow:0 6px 0 #b99a63;cursor:wait}
+.go:disabled{background:#f6e7c8;color:#6b3a14;box-shadow:0 6px 0 #b99a63;cursor:wait}#play:disabled{position:relative;overflow:hidden;width:min(400px,86vw);transform:none}#play i{position:absolute;inset:0;background:var(--sun);transform:scaleX(0);transform-origin:0 50%;transition:transform .3s linear;will-change:transform}#play span{position:relative}
 .alt{background:#ffffff24;padding:13px 26px;border-radius:99px}.alt:hover{background:#ffffff3d}.flip{min-height:46px}.flip b{display:inline-block;min-width:1.7em;text-align:left}[aria-checked=true] b{color:var(--sun)}#title .flip{background:#2a1a12a6}#title .flip:hover{background:#8a3b12}
 :focus-visible{outline:4px solid #fff;outline-offset:4px}
 .tch{display:none}

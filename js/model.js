@@ -3,8 +3,11 @@ import * as THREE from 'three';
 
 const wait = {};
 export function model(name) { return (wait[name] ||= load(name)); }
+async function read(r) { // the same as arrayBuffer(), but it tells the loading bar about each piece
+  if (!r.body || !window.loading) return r.arrayBuffer(); const parts = [], from = r.body.getReader(); let n = 0; for (;;) { const { done, value } = await from.read(); if (done) break; parts.push(value); n += value.length; loading.bytes(value.length); }
+  const all = new Uint8Array(n); n = 0; for (const p of parts) { all.set(p, n); n += p.length; } return all.buffer; }
 async function load(name) {
-  const r = await fetch(import.meta.resolve(`../models/${name}.bin`)); if (!r.ok) throw new Error(`${name}: ${r.status}`); const b = await r.arrayBuffer(), size = new DataView(b).getUint32(0, true), list = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, size))), out = {}; let at = 4 + size;
+  const r = await fetch(import.meta.resolve(`../models/${name}.bin`)); if (!r.ok) throw new Error(`${name}: ${r.status}`); const b = await read(r), size = new DataView(b).getUint32(0, true), list = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, size))), out = {}; let at = 4 + size;
   const take = (T, n) => { const a = new T(b, at, n); at += (n * T.BYTES_PER_ELEMENT + 3) & ~3; return a; };
   for (const h of list) {
     const g = new THREE.BufferGeometry(), p = take(Uint16Array, h.n * 3), n = take(Int8Array, h.n * 3), c = take(Uint8Array, h.n * 4), k = take(Uint8Array, h.n), P = new Float32Array(h.n * 3), N = new Float32Array(h.n * 3), C = new Float32Array(h.n * 3);
