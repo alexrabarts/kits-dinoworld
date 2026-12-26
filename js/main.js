@@ -5,7 +5,7 @@ import { drawQR } from './qr.js';
 import { CRY } from './audio.js';
 import { U, SUN, Caustics, makeSurface, updateMood, setMood, light, WATER } from './water.js';
 import { Post } from './post.js';
-import { makeTextures } from './textures.js';
+import { gone, guard, makeTextures } from './textures.js';
 import { World, SEE, REX, MEG, START, CAVE } from './world.js';
 import { VOLCANO, GATE, SKY, HOME, FIRE, CITY, zone, way, edge, lava } from './map.js';
 import { Caverns } from './caverns.js';
@@ -43,11 +43,12 @@ const sun = new THREE.DirectionalLight(0xffdfb0, 3.9), hemi = new THREE.Hemisphe
 Object.assign(sun.shadow.camera, { left: -36, right: 36, top: 36, bottom: -36, near: 1, far: 190 }); sun.shadow.bias = -.0005; sun.shadow.normalBias = .05; sun.shadow.radius = 3; scene.add(sun, sun.target, hemi); GPU?.sunlight(sun); gpuLost(() => location.reload());
 await part('sky');
 const caustics = new Caustics(), sea = makeSurface(scene);
-{ // Reflections come from a tiny copy of the sky.
+const reflect = () => { // Reflections come from a tiny copy of the sky.
   const s = new THREE.Scene(); s.add(new THREE.Mesh(new THREE.SphereGeometry(50, 32, 16), shader({ side: THREE.BackSide, uniforms: U, vertexShader: 'varying vec3 v;void main(){v=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: `${WATER}varying vec3 v;void main(){vec3 d=normalize(v);gl_FragColor=vec4(mix(skyCol(d),vec3(.13,.13,.06),smoothstep(.05,-.15,d.y)),1.);}` })));
-  const p = GPU ? new GPU.PMREM(renderer) : new THREE.PMREMGenerator(renderer); scene.environment = p.fromScene(s, .02).texture; p.dispose(); }
+  const p = GPU ? new GPU.PMREM(renderer) : new THREE.PMREMGenerator(renderer); scene.environment = p.fromScene(s, .02).texture; p.dispose(); s.children[0].geometry.dispose(); s.children[0].material.dispose(); };
+reflect();
 await part('world');
-const world = new World(scene, makeTextures(renderer, matchMedia('(pointer:coarse)').matches)), fx = new FX(scene), audio = new Audio(), hero = new Hero(scene), fish = new Fishes(scene, world), post = new Post(renderer), temple = new Temple(scene, world), ship = new MotherShip(scene), tech = new Tech(scene, world), lasers = new Lasers(scene);
+const world = new World(scene, await makeTextures(renderer)), fx = new FX(scene), audio = new Audio(), hero = new Hero(scene), fish = new Fishes(scene, world), post = new Post(renderer), temple = new Temple(scene, world), ship = new MotherShip(scene), tech = new Tech(scene, world), lasers = new Lasers(scene);
 
 await part('animals');
 const NOON = SUN.clone(), DAYLIGHT = sun.color.clone(), MOONLIGHT = new THREE.Color(.5, .68, 1.15);
@@ -489,11 +490,15 @@ function step(dt) {
   photo.update(dt, live && !g.cine && !cliff.on && !parade.on && !buck.on && !feed.on); if (!title) { hud(); arrow(); } document.body.classList.toggle('cine', !!g.cine); document.body.classList.toggle('show', parade.on); document.body.classList.toggle('climb', cliff.on);
 }
 g.step = step; g.goals = GOALS; g.now = now; g.lockNow = lockNow; g.implied = implied; g.cam = cam; g.ship = ship; g.temple = temple; g.techs = tech.list; g.act = act; g.read = read; g.tp = (x, z, y) => { g.pos.set(x, y ?? world.height(x, z), z); g.swim = y !== undefined; snap(); };
-g.draw = () => { odd = !odd; if (odd) refresh(sun); caustics.render(renderer); post.render(scene, cam); g.info = renderer.info.render; };
+g.draw = () => { if (gone(renderer)) return; odd = !odd; if (odd) refresh(sun); caustics.render(renderer); post.render(scene, cam); g.info = renderer.info.render; };
+// A busy graphics chip can reset, and a tablet can take its memory away in the background. three.js sends most things again. The rest is done here.
+if (!GPU) { let late = 0; canvas.addEventListener('webglcontextlost', () => { clearTimeout(late); late = setTimeout(() => { if (!document.hidden) location.reload(); }, 8000); });
+  canvas.addEventListener('webglcontextrestored', () => { clearTimeout(late); scale = Math.max(.42, scale * .85); resize(); reflect(); refresh(sun); guard(renderer); }); }
+document.addEventListener('visibilitychange', () => { if (!document.hidden) guard(renderer); });
 let last = 0; function loop(t) { requestAnimationFrame(loop); const ms = t - last; last = t; if (!g.frozen) { step(Math.min(.05, ms / 1000)); if (g.mode !== 'book' && g.mode !== 'name') g.draw(); if (ms < 200 && !document.hidden) tune(ms); g.ms = ms; g.scale = scale; } audio.update(); }
 // Keep a copy of the game on the device, so that it starts without the internet. sw.js gets the list of the files that this page really used.
 async function keepCopy() { if (!('serviceWorker' in navigator) || !isSecureContext) return; navigator.serviceWorker.register('sw.js').catch((e) => { console.warn('no copy for offline play:', e.message); }); /* it can hang when a copy runs already, so nothing waits for it */ const r = await navigator.serviceWorker.ready; r.active.postMessage({ keep: performance.getEntriesByType('resource').map((e) => e.name) }); }
 await part('pictures'); resize(); await portraits(); await part('shaders'); setMood('day'); if (!invited) screen('title');
 // WebGL can tell how many shaders are ready. That is the longest wait on a first visit.
 const ticks = GPU ? 0 : setInterval(() => { const l = renderer.info.programs; if (l.length) window.loading?.to(.64 + .21 * l.filter((p) => p.isReady()).length / l.length, 250); }, 200);
-(GPU ? GPU.compile(scene, cam, post.scene) : renderer.compileAsync(scene, cam)).catch(() => {}).then(() => { clearInterval(ticks); return part('draw'); }).then(() => { step(0); g.draw(); document.body.classList.add('ready'); if (/[?&]check\b/.test(location.search)) import('./check.js').then((c) => c.check(g, sun)); /* the first picture is there before the button works */ audio.load().then(keepCopy); performance.mark('ready'); window.loading?.done(); $('play').disabled = false; $('play').textContent = g.xp ? 'Keep playing' : 'Play'; $('play').focus({ preventScroll: true }); requestAnimationFrame((t) => { last = t; loop(t); }); });
+(GPU ? GPU.compile(scene, cam, post.scene) : renderer.compileAsync(scene, cam)).catch(() => {}).then(() => { clearInterval(ticks); return part('draw'); }).then(() => { step(0); g.draw(); document.body.classList.add('ready'); if (/[?&]check\b/.test(location.search)) import('./check.js').then((c) => c.check(g, sun)); /* the first picture is there before the button works */ audio.load().then(keepCopy); performance.mark('ready'); window.loading?.done(); $('play').disabled = false; $('play').textContent = g.xp ? 'Keep playing' : 'Play'; $('play').focus({ preventScroll: true }); setTimeout(() => guard(renderer), 5000); requestAnimationFrame((t) => { last = t; loop(t); }); });

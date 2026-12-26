@@ -105,7 +105,8 @@ Animals become ready to be friends one kind at a time, as the story needs them. 
 ## Code
 
 - `js/water.js`: one light model for air and sea. Every lit material goes through `uw()`.
-- `js/textures.js`: grass, forest floor, sand, rock, bark, scales, ripples and leaves, all drawn on the GPU at the start. There are no image files.
+- `js/textures.js`: loads the pictures of grass, forest floor, sand, rock, bark, scales, ripples and leaves, and gives them to the graphics chip. `guard()` reads them back and sends wrong ones again: at the start, after the chip resets, and when the game comes back to the screen.
+- `tex/`: those pictures, and `bake.js`, which draws them. After a change to `bake.js`, run `just textures` and then `just stamp`. The game must not draw them itself: slow chips drop the heavy steps, and a reset loses the result.
 - `js/post.js`: light shafts, sun rays, ambient occlusion, bloom and the colour grade.
 - `js/beasts.js`: the animals. `SPECIES` holds their shape, colours, size, behaviour and facts.
 - `js/feed.js`: throwing food, the ring, and favourite foods.
@@ -138,7 +139,7 @@ Animals become ready to be friends one kind at a time, as the story needs them. 
 - `js/audio.js`: synthesised sound and music, and the recorded voice.
 - `js/words.js`: cuts a spoken line into sentences.
 
-There are no texture files. Only the voice is recorded sound. Render scale drops by itself on slow devices.
+Only the voice is recorded sound. Render scale drops by itself on slow devices.
 
 ## Test
 

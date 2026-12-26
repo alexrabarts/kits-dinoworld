@@ -3,11 +3,16 @@ import * as THREE from 'three';
 
 const wait = {};
 export function model(name) { return (wait[name] ||= load(name)); }
-async function read(r) { // the same as arrayBuffer(), but it tells the loading bar about each piece
-  if (!r.body || !window.loading) return r.arrayBuffer(); const parts = [], from = r.body.getReader(); let n = 0; for (;;) { const { done, value } = await from.read(); if (done) break; parts.push(value); n += value.length; loading.bytes(value.length); }
+// Get a file. Try four times, because one lost file stops the whole game. A download that gives nothing for 20 seconds counts as lost.
+export async function get(path) {
+  for (let turn = 0; ; turn++) { const stop = new AbortController(); let clock; const alive = () => { clearTimeout(clock); clock = setTimeout(() => stop.abort(), 20000); };
+    try { alive(); const r = await fetch(import.meta.resolve(path), { signal: stop.signal, cache: turn ? 'reload' : 'default' }); if (!r.ok) throw new Error(`${path}: ${r.status}`); return await read(r, alive); }
+    catch (e) { if (turn === 3) throw e; console.warn('trying again:', path, e.message); await new Promise((ok) => { setTimeout(ok, [300, 1500, 4000][turn]); }); } finally { clearTimeout(clock); } } }
+async function read(r, alive) { // the same as arrayBuffer(), but it tells the loading bar about each piece
+  if (!r.body) return r.arrayBuffer(); const parts = [], from = r.body.getReader(); let n = 0; for (;;) { const { done, value } = await from.read(); if (done) break; alive(); parts.push(value); n += value.length; window.loading?.bytes(value.length); }
   const all = new Uint8Array(n); n = 0; for (const p of parts) { all.set(p, n); n += p.length; } return all.buffer; }
 async function load(name) {
-  const r = await fetch(import.meta.resolve(`../models/${name}.bin`)); if (!r.ok) throw new Error(`${name}: ${r.status}`); const b = await read(r), size = new DataView(b).getUint32(0, true), list = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, size))), out = {}; let at = 4 + size;
+  const b = await get(`../models/${name}.bin`), size = new DataView(b).getUint32(0, true), list = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, size))), out = {}; let at = 4 + size;
   const take = (T, n) => { const a = new T(b, at, n); at += (n * T.BYTES_PER_ELEMENT + 3) & ~3; return a; };
   for (const h of list) {
     const g = new THREE.BufferGeometry(), p = take(Uint16Array, h.n * 3), n = take(Int8Array, h.n * 3), c = take(Uint8Array, h.n * 4), k = take(Uint8Array, h.n), P = new Float32Array(h.n * 3), N = new Float32Array(h.n * 3), C = new Float32Array(h.n * 3);

@@ -16,7 +16,6 @@ export const shader = (o) => (GPU ? GPU.shader(o) : new THREE.ShaderMaterial(o))
 export const instances = (g, m, n) => (GPU ? new GPU.Instances(g, m, n) : new THREE.InstancedMesh(g, m, n));
 export const points = (g, m) => (GPU ? GPU.points(g, m) : new THREE.Points(g, m));
 export const target = (w, h, o) => (GPU ? new THREE.RenderTarget(w, h, o) : new THREE.WebGLRenderTarget(w, h, o));
-export const layers = (w, h, depth, o) => (GPU ? new THREE.RenderTarget(w, h, { ...o, depth }) : new THREE.WebGLArrayRenderTarget(w, h, depth, o));
 // A picture that is drawn once and then used as a texture has its first row at v = 0 in both systems.
 export const FLAT = `varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.x,${GPU ? '-' : ''}position.y,0.,1.);}`;
 export const refresh = (sun) => { if (GPU) GPU.shade(sun); else renderer.shadowMap.needsUpdate = true; };

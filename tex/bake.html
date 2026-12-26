@@ -1,0 +1,3 @@
+<!DOCTYPE html><meta charset="utf-8"><title>Bake textures</title><pre id="o">Drawing the textures…</pre>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.min.js"}}</script>
+<script type="module">import { bake } from './bake.js'; const o = document.getElementById('o'); bake().then((m) => { o.textContent = `Done. MEAN = ${m}`; }, (e) => { o.textContent = `Failed: ${e}`; });</script>

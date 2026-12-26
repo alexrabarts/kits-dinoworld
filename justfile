@@ -19,3 +19,7 @@ model name *args:
 # Record the voice again after a change to spoken text. Then run `just stamp`
 voice:
     uv run voice/voice.py
+
+# Draw the surface textures again after a change to tex/bake.js: open http://localhost:8125/tex/bake.html and wait for "Done". Then run `just stamp`
+textures:
+    python3 tex/bake.py
