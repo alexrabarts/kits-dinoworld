@@ -6,7 +6,7 @@ A 3D browser game for children: explore a dinosaur island, travel through glowin
 
 Play online at https://alexrabarts.github.io/kits-dinoworld/, or run `just run` and open http://localhost:8124. The page loads three.js 0.180.0 from jsDelivr, so the first visit needs an internet connection. It draws with WebGPU, and with WebGL 2 in Safari, on every iPad and iPhone, and on a browser that has no WebGPU. Add `?webgl` to the address to force WebGL.
 
-On a tablet, use "Add to Home Screen" for a full-screen game with its own icon. After the first complete load the browser keeps a copy, so the game also starts with no internet. Games for two players still need a connection. On an iPad, the Home Screen game keeps its own saved game, apart from the one in Safari. Press **Move my game** to copy the saved game on one side and paste it on the other. It works between two devices too. Photos stay where they are.
+On a tablet, use "Add to Home Screen" for a full-screen game with its own icon. After the first complete load the browser keeps a copy, so the game also starts with no internet. Games with friends still need a connection. On an iPad, the Home Screen game keeps its own saved game, apart from the one in Safari. Press **Move my game** to copy the saved game on one side and paste it on the other. It works between two devices too. Photos stay where they are.
 
 | Action | Tablet | Keyboard and mouse | Gamepad |
 |---|---|---|---|
@@ -29,11 +29,11 @@ On a tablet, use "Add to Home Screen" for a full-screen game with its own icon. 
 
 ## Play together
 
-Two devices can share one island. On the first, press **Play together**, then **Start a game**. On the second, point the camera at the QR code and open the link, then press **Join**. You can also press **Play together** and type the six-letter code, or open the link that **Send the link** makes. The first player is the boy. The second player is a girl, a little taller, with brown ringlets. Eggs, friends and story steps are shared. The game saves on the first device only.
+Up to four devices can share one island. On the first, press **Play together**, then **Start a game**. On each of the others, point the camera at the QR code and open the link, then press **Join**. You can also press **Play together** and type the six-letter code, or open the link that **Send the link** makes. The first player is Kit. The second player is a girl, a little taller, with brown ringlets. The third is a boy with a blue shirt and dark hair, and the fourth is a girl with a purple shirt and red ringlets. Each has an arrow over the head in their own colour. Friends can join or leave at any time, but the game ends when the first device leaves. Eggs, friends and story steps are shared. The game saves on the first device only.
 
-Both players can ride one animal. The first one steers. The second one presses **Ride behind your friend**, sits behind, and can look round, zap and make the animal roar. When the first one gets off, the second one steers. Flyers and swimmers never stand still, so press **Pause**, then **Go to my friend**, to get on one from anywhere. Nobody can sit behind on the mother ship or the robot T. rex.
+Two players can ride one animal. The first one steers. The second one presses **Ride behind your friend**, sits behind, and can look round, zap and make the animal roar. When the first one gets off, the second one steers. Flyers and swimmers never stand still, so press **Pause**, then **Go to my friend** (or the colour of a friend), to get on one from anywhere. Nobody can sit behind on the mother ship or the robot T. rex.
 
-There are no names and no chat. The two devices connect directly to each other, so each can see the other's IP address. The public [PeerJS](https://peerjs.com) service introduces them, and nothing contacts it until someone starts or joins a game. Some school, office and mobile networks block direct connections; the same home Wi-Fi is the safest choice.
+There are no names and no chat. Every device connects directly to the first one, which passes messages on, so these two can see each other's IP address. On one Wi-Fi network the game data stays on that network. The internet is only needed to load the game and to join: the public [PeerJS](https://peerjs.com) service matches the code, and nothing contacts it until someone starts or joins a game. Some school, office and mobile networks block direct connections; the same home Wi-Fi is the safest choice.
 
 ## Making friends
 
@@ -68,7 +68,7 @@ Open the camera and look for an animal. A photo gets one to three stars: get nea
 
 The star gate then works both ways. A second sea cave also joins the sunken city to the home sea, once a megalodon has broken the rocks in it. After the journey, flyers can go over the mountains. Lava hurts, but it always throws the player back out.
 
-When the story is finished, three races open: one on land, one in the sea and one in the sky. Ride an animal of the right kind to the start and go through the rings against the clock. The game keeps the best time and the stars for each race. With two players, **Race your friend** at the start asks the other player. **Join the race!** puts them on a free animal at the start, and the best time wins.
+When the story is finished, three races open: one on land, one in the sea and one in the sky. Ride an animal of the right kind to the start and go through the rings against the clock. The game keeps the best time and the stars for each race. With friends, **Race your friends** at the start asks everybody. **Join the race!** puts them on a free animal at the start. The race starts when all have answered, or with **Start now**, and the best time wins.
 
 **Things to wear** in the dino book opens the hats and the colours for the hero and the babies. Eggs and photos with three stars unlock more of them. A friend who plays along sees the clothes of the hero.
 
@@ -135,7 +135,7 @@ Animals become ready to be friends one kind at a time, as the story needs them. 
 - `js/baddies.js`: the robot T. rex, the egg thief, the crab and the robot sharks.
 - `js/main.js`: input, rules, camera, HUD and saving. `GOALS` and `LEVELS` set the order and pace.
 - `js/qr.js`: draws the QR code that joins a game. It needs no library.
-- `js/net.js`: two-player games. One player moves each animal at a time; progress only grows, so it merges in any order.
+- `js/net.js`: games for up to four players, with the first device in the middle. One player moves each animal at a time; progress only grows, so it merges in any order.
 - `js/audio.js`: synthesised sound and music, and the recorded voice.
 - `js/words.js`: cuts a spoken line into sentences.
 

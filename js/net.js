@@ -1,5 +1,5 @@
-// Play together: two players on one island, joined by a code. The players' devices talk to each other directly (WebRTC);
-// PeerJS only introduces them. Nothing loads and nobody is contacted until a player starts or joins a game.
+// Play together: up to four players on one island, joined by a code. Every device talks directly to the device of the host
+// (WebRTC), which passes messages on to the others. PeerJS only introduces them. Nothing loads and nobody is contacted until a player starts or joins a game.
 //
 // Each animal is moved by one player at a time, its owner. That is the host, unless a guest rides it or it hunts a guest.
 // Eggs, friends and story steps only ever get added, so players merge each other's progress in any order.
@@ -11,10 +11,16 @@ import { MotherShip } from './alien.js';
 import { AIR } from './dogfight.js';
 
 const LIB = 'https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js', SRI = 'sha384-x0YgkOr/3UOZP2CRDxGW9e0Q+2Qjyr3uJrm4xU32Y7ZCNAo7Cc7bjhrZMi/dwczu';
-const ROOM = 'kits-dinoworld-', ABC = 'BCDFGHJKLMNPQRSTVWXZ', SIZE = 6, MAX = 2, RATE = 1 / 12, STALE = 2.5;
+const ROOM = 'kits-dinoworld-', ABC = 'BCDFGHJKLMNPQRSTVWXZ', SIZE = 6, MAX = 4, RATE = 1 / 12, STALE = 2.5;
 const STATES = ['roam', 'stalk', 'aim', 'lunge', 'tired'], MODES = ['idle', 'run', 'air', 'swim', 'ride', 'ship', 'robot', 'pillion']; // pillion: behind another player, who steers
-// Shirt, hair and marker colours, so players can tell each other apart. Player 0 is Kit. Player 1 is a girl: see be() in hero.js.
-export const LOOKS = [[[1, 1, 1], [1, 1, 1], 0xffd23f], [[2.6, .4, .8], [1, 1, 1], 0xff5d47, true], [[.4, .8, 5], [.2, .17, .17], 0x4fc3ff], [[.6, 1.25, .5], [1.05, .5, .3], 0x8fdc5a]];
+// So that players can tell each other apart. `mark` is the arrow over the head, and `name` is its colour. Player 0 is Kit. `her` is a girl: see be() in hero.js.
+// The other colours multiply those of the model.
+export const LOOKS = [
+  { name: 'yellow', mark: 0xffd23f },
+  { name: 'red', mark: 0xff5d47, shirt: [2.6, .4, .8], her: true, tall: 1.08 },
+  { name: 'blue', mark: 0x4fc3ff, shirt: [.4, .8, 5], hair: [.16, .15, .17], skin: [.36, .3, .27], tall: 1.03 },
+  { name: 'purple', mark: 0xc77bff, shirt: [1.8, .35, 6], hair: [1.35, .62, .36], skin: [1.12, 1.16, 1.2], flower: [1, 4, 1.5], her: true, tall: .97 }];
+export { MAX };
 const num = (v, a, b) => (Number.isFinite(v) ? clamp(v, a, b) : null), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), r2 = (v) => Math.round(v * 100) / 100, int = (v, n) => Number.isInteger(v) && v >= 0 && v < n;
 export const tidy = (s) => String(s || '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, SIZE);
 
@@ -30,7 +36,7 @@ export class Net {
   async host() {
     if (this.peer) return; girl().catch(() => {}); await loadLib(); const code = Array.from(crypto.getRandomValues(new Uint32Array(SIZE)), (v) => ABC[v % ABC.length]).join('');
     await new Promise((ok, no) => { const p = this.peer = new window.Peer(ROOM + code, { debug: 0 }); let open = false;
-      p.on('open', () => { open = true; Object.assign(this, { on: true, guest: false, id: 0, code }); ok(); }); p.on('connection', (c) => this.accept(c)); p.on('disconnected', () => { if (!p.destroyed) setTimeout(() => { if (!p.destroyed && p.disconnected) p.reconnect(); }, 2000); });
+      p.on('open', () => { open = true; Object.assign(this, { on: true, guest: false, id: 0, code }); ok(); }); p.on('connection', (c) => this.accept(c)); let t = 0; const again = () => { clearTimeout(t); t = setTimeout(() => { if (p.destroyed || !p.disconnected) return; p.reconnect(); again(); }, 4000); }; p.on('disconnected', again); // without the internet the game goes on. New friends can join when it is back
       p.on('error', (e) => { if (!open) { p.destroy(); this.peer = null; no(e); } }); });
   }
   async join(code) {
@@ -45,24 +51,24 @@ export class Net {
       c.send({ t: 'w', id, d: this.onEvent.pack(), o: this.owner }); this.mate(id); });
   }
   lost() { if (!this.on) return; this.on = false; this.onEvent.lost(); }
-  drop(id) { const m = this.mates.get(id); if (!m) return; this.mates.delete(id); m.hero.remove(); this.scene.remove(m.mark); if (m.ship) this.scene.remove(m.ship.root, m.ship.beam); this.owner.forEach((o, i) => { if (o === id) this.settle(i); }); this.onEvent.left(this.count); }
+  drop(id) { const m = this.mates.get(id); if (!m) return; this.mates.delete(id); m.hero.remove(); this.scene.remove(m.mark); m.mark.geometry.dispose(); m.mark.material.dispose(); if (m.ship) this.scene.remove(m.ship.root, m.ship.beam); this.owner.forEach((o, i) => { if (o === id) this.settle(i); }); this.onEvent.left(this.count, id); }
   mate(id) { // the hero of another player
     let m = this.mates.get(id); if (m) return m; const look = LOOKS[id], hero = new Hero(this.scene); hero.dress(look); hero.root.visible = false;
-    const mark = new THREE.Mesh(new THREE.ConeGeometry(.16, .3, 4).rotateX(Math.PI), new THREE.MeshBasicMaterial({ color: look[2], depthTest: false, transparent: true, fog: false })); mark.renderOrder = 9; mark.visible = false; this.scene.add(mark);
-    m = { id, hero, mark, to: V(), pos: V(), yaw: 0, pitch: 0, speed: 0, turn: 0, mode: 'idle', mount: -1, zap: 0, cries: 0, at: -9, fresh: true }; this.mates.set(id, m); this.onEvent.joined(this.count); return m;
+    const mark = new THREE.Mesh(new THREE.ConeGeometry(.16, .3, 4).rotateX(Math.PI), new THREE.MeshBasicMaterial({ color: look.mark, depthTest: false, transparent: true, fog: false })); mark.renderOrder = 9; mark.visible = false; this.scene.add(mark);
+    m = { id, hero, mark, to: V(), pos: V(), yaw: 0, pitch: 0, speed: 0, turn: 0, mode: 'idle', mount: -1, zap: 0, cries: 0, at: -9, fresh: true }; this.mates.set(id, m); this.onEvent.joined(this.count, id); return m;
   }
 
   // ---------- Talking ----------
   tell(d, skip = -1) { for (const [id, c] of this.conns) if (id !== skip && c.open) { if (d.t === 's' && c.dataChannel?.bufferedAmount > 65536) continue; c.send(d); } }
   push() { if (this.on && !this.merging) this.tell({ t: 'p', d: this.onEvent.pack() }); }
-  sleep(t) { if (this.on) this.tell({ t: 'z' }); } // both players go to sleep, or wake up, together
+  sleep(t) { if (this.on) this.tell({ t: 'z' }); } // all players go to sleep, or wake up, together
   restart() { if (this.on && !this.guest) for (const [id, c] of this.conns) if (c.open) c.send({ t: 'w', id, d: this.onEvent.pack(), o: this.owner }); }
   hear(from, d) { // `from` is the connection the message came through, which a sender cannot fake
     if (!d || typeof d !== 'object') return; const host = !this.guest, n = this.owner.length;
     if (d.t === 's') { if (!host && !this.g.night.nap) { const c = num(d.c, 0, 1e3); if (c !== null && Math.abs(c - this.g.night.t) > 1.5) this.g.night.set(c); } const id = host ? from : d.p; if (!int(id, MAX) || id === this.id) return; this.pose(id, d); if (host) this.tell({ t: 's', p: id, h: d.h, b: d.b, r: d.r, w: d.w }, from); }
     else if (d.t === 'p') { this.merging = true; try { this.onEvent.merge(d.d); } finally { this.merging = false; } if (host) this.tell({ t: 'p', d: this.onEvent.pack() }, from); }
-    else if (d.t === 'r') this.g.race.hear(d);
-    else if (d.t === 'z') { const n = this.g.night; if (!n.nap && this.g.mode !== 'title') n.nap = .001; }
+    else if (d.t === 'r') { const p = host ? from : d.p; if (!int(p, MAX) || p === this.id || typeof d.k !== 'string') return; if (host) this.tell({ t: 'r', p, k: d.k.slice(0, 4), n: d.n, i: d.i, s: d.s, to: d.to, l: Array.isArray(d.l) ? d.l.slice(0, MAX) : undefined }, from); this.g.race.hear(p, d); }
+    else if (d.t === 'z') { if (host) this.tell({ t: 'z' }, from); const n = this.g.night; if (!n.nap && this.g.mode !== 'title') n.nap = .001; }
     else if (host && d.t === 'own' && int(d.i, n)) { const busy = this.riderOf(d.i), free = (busy < 0 || busy === from) && (this.owner[d.i] === 0 || this.owner[d.i] === from || d.r === 1); if (free) this.owner[d.i] = from; this.tell({ t: 'o', i: d.i, p: this.owner[d.i] }); }
     else if (host && d.t === 'free' && int(d.i, n) && this.owner[d.i] === from) { this.settle(d.i); this.tell({ t: 'o', i: d.i, p: 0 }); }
     else if (!host && d.t === 'o' && int(d.i, n) && int(d.p, MAX)) this.owner[d.i] = d.p;
@@ -100,7 +106,8 @@ export class Net {
     for (const m of this.mates.values()) { const old = this.clock - m.at > 6, h = m.hero, b = m.mount >= 0 ? g.beasts[m.mount] : null; h.root.visible = m.mark.visible = !m.fresh && !old; h.crown.visible = !!g.paraded && !h.hat; if (m.ship) m.ship.root.visible = !m.fresh && !old && m.mode === 'ship'; if (m.fresh || old) { if (old) m.mount = -1; continue; }
       m.pos.lerp(m.to, damp(11, dt)); m.yaw += wrap(m.ty - m.yaw) * damp(11, dt); if (b) { b.seat(h.root.position, m.mode === 'pillion'); h.root.quaternion.copy(b.root.quaternion); } else { h.root.position.copy(m.pos); h.root.rotation.set(0, m.yaw, m.mode === 'swim' ? m.turn * .3 : 0, 'YXZ'); }
       if (m.mode === 'ship') { const s = m.ship ||= new MotherShip(this.scene); s.mode = 'fly'; s.root.scale.setScalar(1.6); s.root.visible = true; s.pos.copy(m.pos); s.yaw = m.yaw; s.pitch = m.pitch; s.roll = m.turn * .7; s.pose(); s.spin.rotation.y = g.time * .22; s.seat(h.root.position); }
-      if (m.mode === 'robot') { g.robo.seat(h.root.position); h.root.rotation.set(0, g.robo.yaw, 0); if (this.guest && g.mount === g.robo) this.onEvent.bumped(); }
+      if (m.mode === 'robot') { g.robo.seat(h.root.position); h.root.rotation.set(0, g.robo.yaw, 0); if (m.id < this.id && g.mount === g.robo) this.onEvent.bumped(); }
+      if (m.mode === 'pillion' && b && m.id < this.id && g.pillion && g.mount === b) this.onEvent.bumped(); // two got on behind at the same moment: there is room for one
       h.wet = !!b && (b.o.kind === 'sea' || !!b.o.all) && m.pos.y < -.5; h.update(dt, b || m.mode === 'ship' || m.mode === 'robot' ? 'ride' : m.mode === 'ride' || m.mode === 'pillion' ? 'idle' : m.mode, m.speed, m.pitch, m.turn); h.place(g.world.height);
       const d = h.root.position.distanceTo(g.cam.position), k = clamp(d / 9, 1, 9); m.mark.scale.setScalar(k); m.mark.position.copy(h.root.position); m.mark.position.y += (m.mode === 'swim' ? .8 : 1.55) + k * .22 + Math.sin(g.time * 4) * .06 * k; m.mark.rotation.y = g.time * 2;
       if (m.flip && !m.was) h.spin = 1; m.was = m.flip; // a jump in the air
