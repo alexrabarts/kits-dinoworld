@@ -6,6 +6,8 @@ A 3D browser game for children: explore a dinosaur island, travel through glowin
 
 Play online at https://alexrabarts.github.io/kits-dinoworld/, or run `just run` and open http://localhost:8124. The page loads three.js 0.180.0 from jsDelivr, so the first visit needs an internet connection. It draws with WebGPU, and with WebGL 2 in Safari, on every iPad and iPhone, and on a browser that has no WebGPU. Add `?webgl` to the address to force WebGL.
 
+The graphics adapt to the device. **Graphics: Auto** picks a first level from the kind of device, and then follows the frame time. When frames are late it first draws fewer pixels, then goes down a level: less grass, a smaller shadow map, no light shafts, no glow. When frames are fast it goes up again. The level that holds for 20 seconds is where the next visit starts. Press the button on the title or pause screen to fix **Low**, **Medium** or **High**.
+
 On a tablet, use "Add to Home Screen" for a full-screen game with its own icon. After the first complete load the browser keeps a copy, so the game also starts with no internet. Games with friends still need a connection. On an iPad, the Home Screen game keeps its own saved game, apart from the one in Safari. Press **Move my game** to copy the saved game on one side and paste it on the other. It works between two devices too. Photos stay where they are.
 
 | Action | Tablet | Keyboard and mouse | Gamepad |
@@ -107,6 +109,7 @@ Animals become ready to be friends one kind at a time, as the story needs them. 
 - `js/water.js`: one light model for air and sea. Every lit material goes through `uw()`.
 - `js/textures.js`: loads the pictures of grass, forest floor, sand, rock, bark, scales, ripples and leaves, and gives them to the graphics chip. `guard()` reads them back and sends wrong ones again: at the start, after the chip resets, and when the game comes back to the screen.
 - `tex/`: those pictures, and `bake.js`, which draws them. After a change to `bake.js`, run `just textures` and then `just stamp`. The game must not draw them itself: slow chips drop the heavy steps, and a reset loses the result.
+- `js/quality.js`: the graphics levels, the rules that move them and the first level for each kind of device. It has no DOM and no three.js, so `tests/quality.test.mjs` runs it against made-up devices. On WebGPU the number of samples stays the same until the page loads again.
 - `js/post.js`: light shafts, sun rays, ambient occlusion, bloom and the colour grade.
 - `js/beasts.js`: the animals. `SPECIES` holds their shape, colours, size, behaviour and facts.
 - `js/feed.js`: throwing food, the ring, and favourite foods.
@@ -139,11 +142,11 @@ Animals become ready to be friends one kind at a time, as the story needs them. 
 - `js/audio.js`: synthesised sound and music, and the recorded voice.
 - `js/words.js`: cuts a spoken line into sentences.
 
-Only the voice is recorded sound. Render scale drops by itself on slow devices.
+Only the voice is recorded sound.
 
 ## Test
 
-Run `just stamp` after a change to a script or style file. It puts file versions in `index.html`, so a browser never mixes old and new files. `just test` checks the syntax and the versions. To play the story automatically, run this in the browser console:
+Run `just stamp` after a change to a script or style file. It puts file versions in `index.html`, so a browser never mixes old and new files. `just test` checks the syntax, the graphics levels and the versions. To play the story automatically, run this in the browser console:
 
     await import('./bot.js').then(m => m.run())
 

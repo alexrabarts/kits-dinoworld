@@ -18,7 +18,7 @@ export class Fireworks {
     this.a.dat.array.fill(-99); this.u = { uT: { value: 0 }, uPx: px };
     this.m = points(g, shader({ uniforms: this.u, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
       vertexShader: 'attribute vec3 vel,col,dat;uniform float uT,uPx;varying vec3 vC;void main(){float t=uT-dat.x,q=t/dat.y;float on=step(0.,t)*step(q,1.);vec3 p=position+vel*(1.-exp(-1.7*t))/1.7;p.y-=dat.z*t*t*.9;vec4 v=modelViewMatrix*vec4(p,1.);gl_Position=projectionMatrix*v;gl_PointSize=on*clamp(uPx*dat.z*1.5/-v.z,2.5,60.);vC=col*(1.-q)*(1.6+.9*sin(t*30.+position.x+vel.y*9.));}',
-      fragmentShader: 'varying vec3 vC;void main(){float r=length(gl_PointCoord*2.-1.);if(r>1.)discard;gl_FragColor=vec4(vC*pow(1.-r,1.6)*2.2,1.);}' })); this.m.frustumCulled = false; this.m.renderOrder = 6; this.m.visible = false; scene.add(this.m);
+      fragmentShader: 'varying vec3 vC;void main(){float r=length(gl_PointCoord*2.-1.);if(r>1.)discard;gl_FragColor=vec4(vC*pow(max(1.-r,0.),1.6)*2.2,1.);}' })); this.m.frustumCulled = false; this.m.renderOrder = 6; this.m.visible = false; scene.add(this.m);
   }
   pop(p, size = 30, count = 110) {
     const c = HUES[Math.floor(Math.random() * 6)], c2 = Math.random() < .4 ? HUES[Math.floor(Math.random() * 6)] : c, { position, vel, col, dat } = this.a; this.m.visible = true; this.last = this.t;

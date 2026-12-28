@@ -94,7 +94,7 @@ export function uw(mat, o = {}) {
         float upk=.4+.6*clamp((vec4(normal,0.)*viewMatrix).y+.4,0.,1.);
         outgoingLight+=rf*upk*mix(vec3(.3,.26,.2)*uTint*diffuseColor.rgb*2.,uLight*.35,smoothstep(.0,-.8,wPos.y));${o.rim || ''}}
         #include <opaque_fragment>
-        gl_FragColor.rgb=waterFog(gl_FragColor.rgb,wPos);`);
+        gl_FragColor.rgb=waterFog(max(gl_FragColor.rgb,0.),wPos); // smooth edges can read a vertex colour just outside its triangle, below zero`);
   };
   const key = JSON.stringify([o.vpars, o.vert, o.fpars, o.color, o.normal, o.emis, o.rim]);
   mat.customProgramCacheKey = () => key;
@@ -149,7 +149,7 @@ export function makeSurface(scene) {
       vec3 n=normalize(vec3(-(wave(p+vec2(e,0))-h)/e*k,1.,-(wave(p+vec2(0,e))-h)/e*k));
       vec2 rp=texture(uTN,vec3(p*.11+uTime*vec2(.012,.02),6.)).xy+texture(uTN,vec3(p.yx*.23-uTime*vec2(.022,.013),6.)).xy-1.;n=normalize(n+vec3(rp.x,0.,rp.y)*.42/(1.+D*.02));
       vec2 u=mapUv(p);float inb=step(0.,u.x)*step(u.x,1.)*step(0.,u.y)*step(u.y,1.);float dep=mix(40.,max(-texture2D(uH,u).r,0.),inb);
-      float f=.02+.98*pow(1.-max(dot(n,-v),0.),5.);vec3 r=reflect(v,n);r.y=abs(r.y);
+      float f=.02+.98*pow(max(1.-max(dot(n,-v),0.),0.),5.);vec3 r=reflect(v,n);r.y=abs(r.y);
       vec3 col=skyCol(r)*f;float s=max(dot(r,uSun),0.);col+=mix(vec3(1.,.82,.55),vec3(.22,.28,.36),uNight)*(pow(s,420.)*22.+pow(s,60.)*.35);
       f*=.8;float a=f;float deep=max(smoothstep(1.5,16.,dep)*.94,smoothstep(.6,3.,dep)*(1.-exp(-dep/max(-v.y,.02)*.16)));vec3 body=mix(uLight*.55+uMid,uDeep*2.5,smoothstep(8.,34.,dep))+uLight*.16*smoothstep(1.2,2.3,h);float gz=smoothstep(.4,.14,-v.y);body=mix(body,mix(vec3(.44,.5,.38)*uTint,uLight*.95+uMid*.6,smoothstep(.1,1.6,dep)),gz*smoothstep(5.,.6,dep));deep=max(deep,gz*smoothstep(.1,.7,dep));col+=body*deep*(1.-f);a=mix(f,1.,deep);
       float w1=sin(dep*5.2-uTime*1.5+vn(p*.25)*5.),nz=fbm(p*.9+vec2(uTime*.12,0.)),fo=smoothstep(1.5,.0,dep)*smoothstep(.15,.95,w1*.5+nz)+smoothstep(.3,.02,dep)*.8;float sh=smoothstep(.0,.16,dep+(fbm(p*1.7+vec2(0.,uTime*.1))-.62)*.16);fo=clamp(fo*(.45+nz),0.,1.)*sh;a*=mix(sh,1.,smoothstep(.1,.3,dep));col*=mix(sh,1.,smoothstep(.1,.3,dep));

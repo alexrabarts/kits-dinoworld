@@ -16,8 +16,8 @@ export class FX {
       fragmentShader: `varying vec3 vC,vA;void main(){vec2 q=gl_PointCoord*2.-1.;float r=length(q);if(r>1.)discard;
         if(vA.z<.5){float rim=smoothstep(.62,.95,r)*smoothstep(1.,.95,r);float hl=smoothstep(.3,.05,length(q-vec2(-.35,-.4)));float lo=smoothstep(.95,.6,length(q-vec2(.2,.25)))*smoothstep(.5,.9,r);
           vec3 c=vC*(rim*.9+lo*.5+.06)+hl*1.3;gl_FragColor=vec4(c*vA.y,(rim*.35+hl*.5)*vA.y);}
-        else if(vA.z<1.5){float s=pow(1.-r,2.5)*1.6+pow(max(0.,1.-abs(q.x*q.y)*22.)*(1.-r),2.);gl_FragColor=vec4(vC*s*vA.y*1.8,0.);}
-        else{float s=pow(1.-r,1.5)*vA.y;gl_FragColor=vec4(vC*s*.7,s*.7);}}` }));
+        else if(vA.z<1.5){float s=pow(max(1.-r,0.),2.5)*1.6+pow(max(0.,1.-abs(q.x*q.y)*22.)*(1.-r),2.);gl_FragColor=vec4(vC*s*vA.y*1.8,0.);}
+        else{float s=pow(max(1.-r,0.),1.5)*vA.y;gl_FragColor=vec4(vC*s*.7,s*.7);}}` }));
     m.frustumCulled = false; m.renderOrder = 6; scene.add(m);
     this.rings = []; this.scene = scene;
   }

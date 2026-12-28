@@ -26,6 +26,7 @@ import { Photo, stars } from './photo.js';
 import { toText, fromText } from './carry.js';
 import { Race, show } from './race.js';
 import { Wardrobe } from './wear.js';
+import { Quality, QualityLadder, Sharpness } from './quality.js';
 import { Cliff, STEPS } from './cliff.js';
 import { Night } from './night.js';
 import { Bucking } from './buck.js';
@@ -463,12 +464,28 @@ function arrow() { // Point at the goal when it is off screen.
 }
 
 // ---------- Frame ----------
-const weak = document.body.classList.contains('touch'); if (weak) sun.shadow.mapSize.set(1536, 1536); // tablets start a little softer, then sharpen if they can
-let scale = weak ? .8 : 1, top = 1, held = 0, odd = false, acc = 0, frames = 0, tick = 0;
-function resize() { const w = innerWidth, h = innerHeight, pr = Math.min(devicePixelRatio, 1.6) * scale; renderer.setPixelRatio(pr); renderer.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); const W = Math.floor(w * pr), H = Math.floor(h * pr); post.size(W, H); fx.u.uPx.value = H * .8; world.pk.material.uniforms.uPx.value = H * .08; }
+let tick = 0, shots = 0, ratio = 1, held, work = null, since = 0, kept = -1, built = false; // ratio: canvas pixels to one CSS pixel. held: on WebGPU, the level that the samples come from
+const sharp = new Sharpness(), look = { glow: 1, rays: 1, plants: 1 }, KIND = GPU ? 'gpu' : 'gl', pixels = () => Math.round(innerWidth * innerHeight * Math.min(devicePixelRatio || 1, 2) ** 2);
+function resize() { const w = innerWidth, h = innerHeight; ratio = Math.min(devicePixelRatio || 1, level.pixelRatio); renderer.setPixelRatio(ratio); renderer.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); drawn(); }
+function drawn() { // the pixels that are really drawn. The last step stretches them over the canvas
+  const k = ratio * sharp.share, W = Math.max(4, Math.floor(innerWidth * k)), H = Math.max(4, Math.floor(innerHeight * k)); post.size(W, H); fx.u.uPx.value = H * .8; world.pk.material.uniforms.uPx.value = H * .08; g.scale = sharp.share; }
+let level; const store = (() => { try { return localStorage; } catch { return null; } })();
+function useLevel(l, i, why) { // put a graphics level in force
+  if (GPU) { if (!built) held = i; l = Quality.withDear(i, held); } const was = ratio * sharp.share, whole = why === 'start' || why === 'fixed'; level = l; const most = Math.min(devicePixelRatio || 1, l.pixelRatio), R = Quality.SHARPNESS;
+  sharp.setRange(why === 'fixed' ? 1 : Math.max(R.floorShare, Math.min(1, R.leastRatio / most)), 1); if (whole) { sharp.reset(); sharp.share = 1; } else { sharp.hold(); sharp.share = Math.min(1, was / most); } /* a new level goes on from the pixels there were */
+  if (sun.shadow.mapSize.x !== l.shadowMap) { sun.shadow.mapSize.set(l.shadowMap, l.shadowMap); if (!GPU && sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } shots = 0; }
+  post.part = l.rays || post.part; post.samples(l.msaa); world.reach = l.reach; if (why === 'start') looks(9); resize(); }
+function looks(dt) { // the glow, the light shafts and the plants come and go over half a second
+  const to = (k, v) => { const d = dt / Quality.FADE_S; look[k] += clamp(v - look[k], -d, d); return look[k]; }, p = look.plants; post.glow = to('glow', level.bloom ? 1 : 0); post.rays = to('rays', level.rays ? 1 : 0); if (to('plants', level.plants) !== p || dt > 1) world.lushness(look.plants); }
+const quality = g.quality = new QualityLadder({ start: Quality.recall(store, KIND, pixels(), Quality.startLevel(Quality.device(window))), now: performance.now(), apply: useLevel });
 addEventListener('resize', resize);
-function tune(ms) { // Lower the render scale if the device cannot hold the frame rate.
-  acc += ms; if (++frames < 45) return; const a = acc / frames; acc = frames = 0; let s = scale; if (a > 21) { top = s = scale * .86; held = 25; } else if (a < 17.6 && scale < 1) { if (scale < top - .02) s = scale * 1.08; else if (--held < 0) top = 1; } const n = clamp(s, .42, 1); if (Math.abs(n - scale) > .02) { scale = n; resize(); } }
+function tune(ms, now) { // ms: from one frame to the next. work: what the processor did in the last one
+  looks(Math.min(.1, ms / 1000)); if (ms > Quality.RULES.pauseMs) sharp.hold(); if (quality.isFixed) return; if (now >= quality.graceUntil && sharp.sample(ms, work, now)) drawn(); quality.sample(ms, work, now, 0, sharp);
+  if (quality.level !== kept) { kept = quality.level; since = now; } else if (since && now - since > Quality.KEEP_MS) { since = 0; if (store) Quality.keep(store, KIND, pixels(), kept); } } // the next visit starts at the level that held
+let preset = 'auto'; try { preset = store?.getItem('dino-graphics') || 'auto'; } catch { /* storage can be blocked */ }
+function graphics(id) { // the choice of the player
+  const p = Quality.PRESETS.find((q) => q.id === id) || Quality.PRESETS[0], now = performance.now(); preset = p.id; if (p.level) quality.fix(p.level, now); else if (quality.isFixed) { quality.release(now); useLevel(Quality.LEVELS[quality.level], quality.level, 'auto'); } for (const b of document.querySelectorAll('.gfx')) b.lastElementChild.textContent = p.label; try { store?.setItem('dino-graphics', p.id); } catch { /* storage can be blocked */ } }
+for (const b of document.querySelectorAll('.gfx')) b.onclick = () => { const l = Quality.PRESETS; graphics(l[(l.findIndex((p) => p.id === preset) + 1) % l.length].id); }; graphics(preset);
 function step(dt) {
   dt = Math.max(dt, .001); // the first frame takes no time, and a speed worked out from no time is not a number: the hero then disappears for good
   const live = g.mode === 'play', title = g.mode === 'title'; if ((g.mode === 'pause' || g.mode === 'book' || g.mode === 'name') && !net.on) return; tick++; // with friends, the island never stops
@@ -495,15 +512,15 @@ function step(dt) {
   photo.update(dt, live && !g.cine && !cliff.on && !parade.on && !buck.on && !feed.on); if (!title) { hud(); arrow(); } document.body.classList.toggle('cine', !!g.cine); document.body.classList.toggle('show', parade.on); document.body.classList.toggle('climb', cliff.on);
 }
 g.step = step; g.goals = GOALS; g.now = now; g.lockNow = lockNow; g.implied = implied; g.cam = cam; g.ship = ship; g.temple = temple; g.techs = tech.list; g.act = act; g.read = read; g.tp = (x, z, y) => { g.pos.set(x, y ?? world.height(x, z), z); g.swim = y !== undefined; snap(); };
-g.draw = () => { if (gone(renderer)) return; odd = !odd; if (odd) refresh(sun); caustics.render(renderer); post.render(scene, cam); g.info = renderer.info.render; };
+g.draw = () => { if (gone(renderer)) return; if (shots++ % level.shadowEvery === 0) refresh(sun); caustics.render(renderer); post.render(scene, cam); g.info = renderer.info.render; };
 // A busy graphics chip can reset, and a tablet can take its memory away in the background. three.js sends most things again. The rest is done here.
 if (!GPU) { let late = 0; canvas.addEventListener('webglcontextlost', () => { clearTimeout(late); late = setTimeout(() => { if (!document.hidden) location.reload(); }, 8000); });
-  canvas.addEventListener('webglcontextrestored', () => { clearTimeout(late); scale = Math.max(.42, scale * .85); resize(); reflect(); refresh(sun); guard(renderer); }); }
-document.addEventListener('visibilitychange', () => { if (!document.hidden) guard(renderer); });
-let last = 0; function loop(t) { requestAnimationFrame(loop); const ms = t - last; last = t; if (!g.frozen) { step(Math.min(.05, ms / 1000)); if (g.mode !== 'book' && g.mode !== 'name') g.draw(); if (ms < 200 && !document.hidden) tune(ms); g.ms = ms; g.scale = scale; } audio.update(); }
+  canvas.addEventListener('webglcontextrestored', () => { clearTimeout(late); if (!quality.isFixed && quality.level) quality.step(-1, performance.now()); resize(); reflect(); refresh(sun); guard(renderer); }); }
+document.addEventListener('visibilitychange', () => { quality.hold(performance.now()); sharp.hold(); if (!document.hidden) guard(renderer); });
+let last = 0; function loop(t) { requestAnimationFrame(loop); const ms = t - last, now = performance.now(); last = t; if (!g.frozen) { const seen = g.mode !== 'book' && g.mode !== 'name'; if (seen && !document.hidden) tune(ms, now); else quality.hold(now); step(Math.min(.05, ms / 1000)); if (seen) g.draw(); work = performance.now() - now; g.ms = ms; } audio.update(); }
 // Keep a copy of the game on the device, so that it starts without the internet. sw.js gets the list of the files that this page really used.
 async function keepCopy() { if (!('serviceWorker' in navigator) || !isSecureContext) return; navigator.serviceWorker.register('sw.js').catch((e) => { console.warn('no copy for offline play:', e.message); }); /* it can hang when a copy runs already, so nothing waits for it */ const r = await navigator.serviceWorker.ready; r.active.postMessage({ keep: performance.getEntriesByType('resource').map((e) => e.name) }); }
-await part('pictures'); resize(); await portraits(); await part('shaders'); setMood('day'); if (!invited) screen('title');
+built = true; await part('pictures'); resize(); await portraits(); await part('shaders'); setMood('day'); if (!invited) screen('title');
 // WebGL can tell how many shaders are ready. That is the longest wait on a first visit.
 const ticks = GPU ? 0 : setInterval(() => { const l = renderer.info.programs; if (l.length) window.loading?.to(.64 + .21 * l.filter((p) => p.isReady()).length / l.length, 250); }, 200);
-(GPU ? GPU.compile(scene, cam, post.scene) : renderer.compileAsync(scene, cam)).catch(() => {}).then(() => { clearInterval(ticks); return part('draw'); }).then(() => { step(0); g.draw(); document.body.classList.add('ready'); if (/[?&]check\b/.test(location.search)) import('./check.js').then((c) => c.check(g, sun)); /* the first picture is there before the button works */ audio.load().then(keepCopy); performance.mark('ready'); window.loading?.done(); $('play').disabled = false; $('play').textContent = g.xp ? 'Keep playing' : 'Play'; $('play').focus({ preventScroll: true }); setTimeout(() => guard(renderer), 5000); requestAnimationFrame((t) => { last = t; loop(t); }); });
+(GPU ? GPU.compile(scene, cam, post.scene) : renderer.compileAsync(scene, cam)).catch(() => {}).then(() => { clearInterval(ticks); return part('draw'); }).then(() => { step(0); g.draw(); document.body.classList.add('ready'); if (/[?&]check\b/.test(location.search)) import('./check.js').then((c) => c.check(g, sun)); /* the first picture is there before the button works */ audio.load().then(keepCopy); performance.mark('ready'); window.loading?.done(); $('play').disabled = false; $('play').textContent = g.xp ? 'Keep playing' : 'Play'; $('play').focus({ preventScroll: true }); setTimeout(() => guard(renderer), 5000); quality.hold(performance.now(), 3000); requestAnimationFrame((t) => { last = t; loop(t); }); });

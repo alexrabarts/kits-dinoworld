@@ -20,7 +20,7 @@ button{font:inherit;color:inherit;border:0;cursor:pointer;touch-action:manipulat
 .go{font-size:30px;line-height:1;color:#40210a;background:var(--sun);padding:19px 46px 20px;border-radius:99px;box-shadow:0 6px 0 #c87a10,0 14px 30px #24120880;transition:transform .12s,box-shadow .12s}
 .go:hover{transform:translateY(-2px);box-shadow:0 8px 0 #c87a10,0 18px 34px #24120880}.go:active{transform:translateY(5px);box-shadow:0 1px 0 #c87a10}
 .go:disabled{background:#f6e7c8;color:#6b3a14;box-shadow:0 6px 0 #b99a63;cursor:wait}#play:disabled{position:relative;overflow:hidden;width:min(400px,86vw);transform:none}#play i{position:absolute;inset:0;background:var(--sun);transform:scaleX(0);transform-origin:0 50%;transition:transform .3s linear;will-change:transform}#play span{position:relative}
-.alt{background:#ffffff24;padding:13px 26px;border-radius:99px}.alt:hover{background:#ffffff3d}.flip{min-height:46px}.flip b{display:inline-block;min-width:1.7em;text-align:left}[aria-checked=true] b{color:var(--sun)}#title .flip{background:#2a1a12a6}#title .flip:hover{background:#8a3b12}
+.alt{background:#ffffff24;padding:13px 26px;border-radius:99px}.alt:hover{background:#ffffff3d}.flip,.gfx{min-height:46px}.flip b{display:inline-block;min-width:1.7em;text-align:left}.gfx b{display:inline-block;min-width:3.6em;text-align:left;color:var(--sun)}[aria-checked=true] b{color:var(--sun)}#title .flip,#title .gfx{background:#2a1a12a6}#title .flip:hover,#title .gfx:hover{background:#8a3b12}
 :focus-visible{outline:4px solid #fff;outline-offset:4px}
 .tch{display:none}
 
@@ -153,3 +153,4 @@ body:has(#wear:not([hidden])) nav{display:none}
 /* where the friend is in a race */
 .mk{display:inline-block;width:24px;height:22px;clip-path:polygon(0 0,100% 0,50% 100%);background:#fff4}#meet,#fr-who{display:flex;flex-wrap:wrap;justify-content:center;gap:12px}#meet[hidden],#fr-who:empty{display:none}#meet .mk{width:18px;height:16px;margin-right:9px;vertical-align:-1px}
 .bf{position:absolute;top:50%;width:20px;height:20px;margin-left:-10px;border-radius:50%;border:3px solid #fff;transform:translateY(-50%);transition:left .3s;box-sizing:border-box}#boss .bar{position:relative}
+@media(max-height:560px){#paused:not([hidden]){display:grid;grid-template-columns:auto auto;justify-content:center;align-content:safe center;justify-items:center;gap:8px 14px;padding-top:10px;padding-bottom:10px;overflow-y:auto;pointer-events:auto}#paused h2,#paused .go,#paused #meet{grid-column:1/-1}#paused h2{font-size:30px}#paused .go{min-height:56px;padding:10px 34px;font-size:26px}#paused .alt{padding:10px 22px}}

@@ -6,9 +6,10 @@ run:
 stamp:
     python3 stamp.py
 
-# Check the syntax of every module, and the file versions
+# Check the syntax of every module, the graphics levels and the file versions
 test:
     for f in js/*.js; do node --check --input-type=module < "$f" || exit 1; done
+    node --test tests/*.test.mjs > /dev/null || node --test tests/*.test.mjs
     node voice/lines.mjs --check
     python3 stamp.py --check
 

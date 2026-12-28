@@ -9,7 +9,7 @@ const rt = (o = {}) => target(4, 4, { type: THREE.HalfFloatType, depthBuffer: fa
 
 export class Post {
   constructor(renderer) {
-    this.r = renderer;
+    this.r = renderer; this.glow = this.rays = 1; this.part = 2; // the graphics level sets these: how much of the bloom and of the light shafts is there, and the size of the shafts
     this.scene = rt({ depthBuffer: true, samples: 4 });
     this.scene.depthTexture = new THREE.DepthTexture(4, 4, THREE.UnsignedIntType);
     this.shaft = rt();
@@ -57,9 +57,9 @@ export class Post {
       { blending: THREE.AdditiveBlending, transparent: true });
     this.mOut = mk({
       tS: { value: null }, tV: { value: null }, tB: { value: null }, uTime: U.uTime, vpx: { value: new THREE.Vector2() },
-      uHurt: { value: 0 }, uDash: { value: 0 }, uFlash: { value: 0 }, uZap: { value: 0 }, uWob: { value: 1 }, uExp: { value: 1.12 },
+      uHurt: { value: 0 }, uDash: { value: 0 }, uFlash: { value: 0 }, uZap: { value: 0 }, uWob: { value: 1 }, uGlow: { value: 1 }, uRays: { value: 1 }, uExp: { value: 1.12 },
     }, `
-      varying vec2 vUv;uniform sampler2D tS,tV,tB;uniform vec2 vpx;uniform float uTime,uHurt,uDash,uFlash,uZap,uWob,uExp;
+      varying vec2 vUv;uniform sampler2D tS,tV,tB;uniform vec2 vpx;uniform float uTime,uHurt,uDash,uFlash,uZap,uWob,uGlow,uRays,uExp;
       vec3 aces(vec3 x){return clamp(x*(2.51*x+.03)/(x*(2.43*x+.59)+.14),0.,1.);}
       void main(){
         vec2 q=vUv-.5;float r2=dot(q,q);
@@ -70,12 +70,12 @@ export class Post {
         for(int i=0;i<6;i++){float f=(float(i)+jt)/6.;vec2 o=-q*f*r2*uDash*.17;
           c.r+=texture2D(tS,uv+o-q*ab).r;c.g+=texture2D(tS,uv+o).g;c.b+=texture2D(tS,uv+o+q*ab).b;w+=1.;}
         c/=w;
-        vec4 v=vec4(0.);
-        for(int x=0;x<4;x++)for(int y=0;y<4;y++)v+=texture2D(tV,uv+(vec2(x,y)-1.5)*vpx);
-        v/=16.;
-        c=c*v.a+v.rgb;
-        c+=texture2D(tB,uv).rgb*.16;
-        c*=uExp;
+        if(uRays>.001){vec4 v=vec4(0.);
+          for(int x=0;x<4;x++)for(int y=0;y<4;y++)v+=texture2D(tV,uv+(vec2(x,y)-1.5)*vpx);
+          v/=16.;
+          c=mix(c,c*v.a+v.rgb,uRays);}
+        c+=texture2D(tB,uv).rgb*.16*uGlow;
+        c=max(c,0.)*uExp; // below zero the curve makes black and green dots
         c=aces(c);
         c=pow(c,vec3(1./2.2));
         float l=dot(c,vec3(.3,.59,.11));
@@ -91,10 +91,11 @@ export class Post {
   }
   size(w, h) {
     this.scene.setSize(w, h);
-    this.shaft.setSize(w >> 1, h >> 1);
+    this.shaft.setSize(Math.max(2, Math.floor(w / this.part)), Math.max(2, Math.floor(h / this.part)));
     let a = w, b = h;
     for (const m of this.mips) { a = Math.max(2, a >> 1); b = Math.max(2, b >> 1); m.setSize(a, b); }
   }
+  samples(n) { if (this.scene.samples === n) return false; this.scene.samples = n; this.scene.setSize(4, 4); return true; } // call size() next
   pass(mat, target) {
     this.quad.material = mat; this.r.setRenderTarget(target); this.r.render(this.qs, this.qc);
   }
@@ -104,8 +105,15 @@ export class Post {
     let u = this.mShaft.uniforms;
     u.tD.value = this.scene.depthTexture; u.uPI.value.copy(cam.projectionMatrixInverse); u.uCW.value.copy(cam.matrixWorld);
     u.uRes.value.set(this.shaft.width, this.shaft.height);
-    this.pass(this.mShaft, this.shaft);
-    let src = this.scene;
+    if (this.rays > 0) this.pass(this.mShaft, this.shaft);
+    if (this.glow > 0) this.bloom();
+    u = this.fx; u.tS.value = this.scene.texture; u.tV.value = this.shaft.texture; u.tB.value = this.mips[0].texture; u.uGlow.value = this.glow; u.uRays.value = this.rays;
+    u.vpx.value.set(1 / this.shaft.width, 1 / this.shaft.height);
+    this.pass(this.mOut, null);
+    r.autoClear = ac;
+  }
+  bloom() {
+    let src = this.scene, u;
     this.mips.forEach((m, i) => {
       u = this.mDown.uniforms; u.t.value = src.texture; u.px.value.set(1 / src.width, 1 / src.height); u.first.value = i ? 0 : 1;
       this.pass(this.mDown, m); src = m;
@@ -114,9 +122,5 @@ export class Post {
       u = this.mUp.uniforms; u.t.value = this.mips[i].texture; u.px.value.set(1 / this.mips[i].width, 1 / this.mips[i].height);
       this.pass(this.mUp, this.mips[i - 1]);
     }
-    u = this.fx; u.tS.value = this.scene.texture; u.tV.value = this.shaft.texture; u.tB.value = this.mips[0].texture;
-    u.vpx.value.set(1 / this.shaft.width, 1 / this.shaft.height);
-    this.pass(this.mOut, null);
-    r.autoClear = ac;
   }
 }

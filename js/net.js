@@ -119,6 +119,5 @@ export class Net {
     this.tell({ t: 's', p: this.id, ...(this.guest ? {} : { c: r2(g.night.t) }), ...(fly ? { w: [r2(f.pos.x), r2(f.pos.y), r2(f.pos.z), r2(wrap(f.yaw)), r2(f.pitch), r2(f.roll), r2(f.speed), air] } : {}), ...(lead ? { r: [r2(q.pos.x), r2(q.pos.y), r2(q.pos.z), r2(wrap(q.yaw)), r2(q.speed)] } : {}), h: [r2(g.pos.x), r2(g.pos.y), r2(g.pos.z), r2(g.yaw), r2(g.pitch), live ? r2(g.speed) : 0, r2(clamp(g.turn, -1, 1)), mode, m ? g.beasts.indexOf(m) : -1, g.buck.on ? 2 : g.zapT > 0 ? 1 : g.hero.spin > 0 ? 3 : 0, g.cries || 0, g.wear.me[0] * 16 + g.wear.me[1]],
       b: g.beasts.flatMap((b, i) => (this.owner[i] !== this.id ? [] : [[i, r2(b.pos.x), r2(b.pos.y), r2(b.pos.z), r2(wrap(b.yaw)), r2(clamp(b.pitch, -1.5, 1.5)), r2(b.speed), Math.max(0, STATES.indexOf(b.state)), b.happy > 0 ? 1 : 0]])) });
   }
-  nearest() { let best = null, d = 1e9; for (const m of this.mates.values()) if (!m.fresh) { const k = m.pos.distanceTo(this.g.pos); if (k < d) { d = k; best = m; } } return best; }
 }
 const t1 = V();
