@@ -11,23 +11,24 @@
 //   bloom        the glow round bright things
 //   rays         light shafts and soft shade in corners: drawn at one part in this many of the screen, 0 for none
 //   plants       the share of the grass and the low leaves
+//   meadow       the share of the outer grass, from 14 to 60 m
 //   reach        how far away plants and trees are drawn, as a share of the full distance
 export const Quality = {
     // Lowest first. `full` is the game as it was before the levels
     LEVELS: [
-        { id: 'lowest', pixelRatio: 0.75, shadowMap: 512, shadowEvery: 4, msaa: 0, bloom: false, rays: 0, plants: 0.3, reach: 0.6 },
-        { id: 'low', pixelRatio: 0.9, shadowMap: 1024, shadowEvery: 3, msaa: 0, bloom: true, rays: 0, plants: 0.5, reach: 0.7 },
-        { id: 'medium', pixelRatio: 1.1, shadowMap: 1024, shadowEvery: 2, msaa: 4, bloom: true, rays: 4, plants: 0.7, reach: 0.85 },
-        { id: 'high', pixelRatio: 1.3, shadowMap: 1536, shadowEvery: 2, msaa: 4, bloom: true, rays: 2, plants: 1, reach: 1 },
-        { id: 'full', pixelRatio: 1.6, shadowMap: 2048, shadowEvery: 2, msaa: 4, bloom: true, rays: 2, plants: 1, reach: 1 },
-        { id: 'ultra', pixelRatio: 2, shadowMap: 2048, shadowEvery: 1, msaa: 4, bloom: true, rays: 2, plants: 1, reach: 1 }
+        { id: 'lowest', pixelRatio: 0.75, shadowMap: 512, shadowEvery: 4, msaa: 0, bloom: false, rays: 0, plants: 0.3, meadow: 0, reach: 0.6 },
+        { id: 'low', pixelRatio: 0.9, shadowMap: 1024, shadowEvery: 3, msaa: 0, bloom: true, rays: 0, plants: 0.5, meadow: 0, reach: 0.7 },
+        { id: 'medium', pixelRatio: 1.1, shadowMap: 1024, shadowEvery: 2, msaa: 4, bloom: true, rays: 4, plants: 0.7, meadow: 0, reach: 0.85 },
+        { id: 'high', pixelRatio: 1.3, shadowMap: 1536, shadowEvery: 2, msaa: 4, bloom: true, rays: 2, plants: 1, meadow: 0.6, reach: 1 },
+        { id: 'full', pixelRatio: 1.6, shadowMap: 2048, shadowEvery: 2, msaa: 4, bloom: true, rays: 2, plants: 1, meadow: 1, reach: 1 },
+        { id: 'ultra', pixelRatio: 2, shadowMap: 2048, shadowEvery: 1, msaa: 4, bloom: true, rays: 2, plants: 1, meadow: 1, reach: 1 }
     ],
     // What the player can choose. Auto has no level: the frame time chooses
     PRESETS: [{ id: 'auto', label: 'Auto' }, { id: 'low', label: 'Low', level: 'low' }, { id: 'medium', label: 'Medium', level: 'medium' }, { id: 'high', label: 'High', level: 'ultra' }],
     // `better`: a lower level never has a better value than a higher one
     FIELDS: {
         pixelRatio: { min: 0.5, max: 2, better: 'more' }, shadowMap: { values: [512, 1024, 1536, 2048], better: 'more' }, shadowEvery: { values: [1, 2, 3, 4], better: 'less' },
-        msaa: { values: [0, 4], better: 'more' }, bloom: { type: 'boolean', better: 'more' }, rays: { values: [0, 2, 4] }, plants: { min: 0.1, max: 1, better: 'more' }, reach: { min: 0.4, max: 1, better: 'more' }
+        msaa: { values: [0, 4], better: 'more' }, bloom: { type: 'boolean', better: 'more' }, rays: { values: [0, 2, 4] }, plants: { min: 0.1, max: 1, better: 'more' }, meadow: { min: 0, max: 1, better: 'more' }, reach: { min: 0.4, max: 1, better: 'more' }
     },
 
     // The frame time rules, in milliseconds. A frame is the time between two animation frames (what the player sees);

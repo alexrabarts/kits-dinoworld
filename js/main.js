@@ -465,7 +465,7 @@ function arrow() { // Point at the goal when it is off screen.
 
 // ---------- Frame ----------
 let tick = 0, shots = 0, ratio = 1, held, work = null, since = 0, kept = -1, built = false; // ratio: canvas pixels to one CSS pixel. held: on WebGPU, the level that the samples come from
-const sharp = new Sharpness(), look = { glow: 1, rays: 1, plants: 1 }, KIND = GPU ? 'gpu' : 'gl', pixels = () => Math.round(innerWidth * innerHeight * Math.min(devicePixelRatio || 1, 2) ** 2);
+const sharp = new Sharpness(), look = { glow: 1, rays: 1, plants: 1, meadow: 1 }, KIND = GPU ? 'gpu' : 'gl', pixels = () => Math.round(innerWidth * innerHeight * Math.min(devicePixelRatio || 1, 2) ** 2);
 function resize() { const w = innerWidth, h = innerHeight; ratio = Math.min(devicePixelRatio || 1, level.pixelRatio); renderer.setPixelRatio(ratio); renderer.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); drawn(); }
 function drawn() { // the pixels that are really drawn. The last step stretches them over the canvas
   const k = ratio * sharp.share, W = Math.max(4, Math.floor(innerWidth * k)), H = Math.max(4, Math.floor(innerHeight * k)); post.size(W, H); fx.u.uPx.value = H * .8; world.pk.material.uniforms.uPx.value = H * .08; g.scale = sharp.share; }
@@ -476,7 +476,7 @@ function useLevel(l, i, why) { // put a graphics level in force
   if (sun.shadow.mapSize.x !== l.shadowMap) { sun.shadow.mapSize.set(l.shadowMap, l.shadowMap); if (!GPU && sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } shots = 0; }
   post.part = l.rays || post.part; post.samples(l.msaa); world.reach = l.reach; if (why === 'start') looks(9); resize(); }
 function looks(dt) { // the glow, the light shafts and the plants come and go over half a second
-  const to = (k, v) => { const d = dt / Quality.FADE_S; look[k] += clamp(v - look[k], -d, d); return look[k]; }, p = look.plants; post.glow = to('glow', level.bloom ? 1 : 0); post.rays = to('rays', level.rays ? 1 : 0); if (to('plants', level.plants) !== p || dt > 1) world.lushness(look.plants); }
+  const to = (k, v) => { const d = dt / Quality.FADE_S; look[k] += clamp(v - look[k], -d, d); return look[k]; }, p = look.plants + look.meadow; post.glow = to('glow', level.bloom ? 1 : 0); post.rays = to('rays', level.rays ? 1 : 0); if (to('plants', level.plants) + to('meadow', level.meadow) !== p || dt > 1) world.lushness(look.plants, look.meadow); }
 const quality = g.quality = new QualityLadder({ start: Quality.recall(store, KIND, pixels(), Quality.startLevel(Quality.device(window))), now: performance.now(), apply: useLevel });
 addEventListener('resize', resize);
 function tune(ms, now) { // ms: from one frame to the next. work: what the processor did in the last one

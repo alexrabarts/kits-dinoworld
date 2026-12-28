@@ -34,13 +34,13 @@ export class Post {
           s+=smoothstep(.24,.62,c)*exp(-t*.022)*exp(p.y*.03);}
         s*=st/75.;
         float ph=.35+1.5*pow(max(dot(rd,uSun),0.),3.);
-        // Scalable ambient obscurance from depth alone.
+        // Scalable ambient obscurance from depth alone. It never goes under .3: thin blades in front of each other would turn black.
         vec3 N=normalize(cross(dFdx(P),dFdy(P)));float ao=0.;
         float rad=clamp(1.7/-P.z,.004,.12);
         for(int i=0;i<9;i++){float a=(float(i)+n)*2.4,rr=sqrt((float(i)+.5)/9.)*rad;
           vec3 v=vp(vUv+vec2(cos(a)*uRes.y/uRes.x,sin(a))*rr)-P;float vv=dot(v,v);
           ao+=max(0.,dot(v,N)-.03-.002*dist)/(vv+.12)*step(vv,9.);}
-        ao=clamp(1.-ao*.2,0.,1.);ao=mix(ao,1.,smoothstep(20.,60.,dist));
+        ao=.3+.7*exp(-ao*.286);ao=mix(ao,1.,smoothstep(20.,60.,dist));
         float ray=0.;if(uUnder<.5&&uSunS.z>0.){vec2 dl=(uSunS.xy-vUv);for(int i=0;i<16;i++){vec2 q=vUv+dl*(float(i)+n)/16.;ray+=step(.99999,texture2D(tD,clamp(q,.001,.999)).r);}ray=ray/16.*pow(max(dot(rd,uSun),0.),5.)*uSunS.z;}
         gl_FragColor=vec4(uLight*s*ph*8.*uUnder+vec3(1.,.72,.42)*uTint*ray*.42,ao);
       }`);
