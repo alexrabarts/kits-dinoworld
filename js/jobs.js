@@ -1,7 +1,7 @@
 // What each kind of animal can do, and the places that only it can open. Each closed place shows a sign with a picture of the animal.
 // g.jobs holds one bit for each place that is open. Like the rest of the story, bits are only ever added, so two players can merge theirs.
 import * as THREE from 'three';
-import { instances, shader } from './gfx.js';
+import { shader } from './gfx.js';
 import { V, rng, lerp, clamp, damp, smooth, tint, merge, rod, ball, cone } from './geo.js';
 import { uw } from './water.js';
 import { box, glyph, stone, glow } from './alien.js';
@@ -64,7 +64,7 @@ export class Jobs {
     { const L = this.by.clam, half = (k) => { const g2 = new THREE.SphereGeometry(1, 60, 16, 0, TAU, 0, Math.PI / 2), q = g2.attributes.position; for (let i = 0; i < q.count; i++) { const x = q.getX(i), y = q.getY(i), z = q.getZ(i), a = Math.atan2(x, z + 1.05), e = 1 + .09 * Math.cos(a * 17) * (1 - y * .6); q.setXYZ(i, x * 2.1 * e, y * .95 * e + (y < .05 ? .16 * Math.cos(a * 17) * k : 0), (z * 1.6 + 1.6) * e); } g2.computeVertexNormals(); return tint(g2, (x, y, z) => { const s = .75 + .25 * Math.cos(Math.atan2(x, z) * 17); return [.72 * s, .5 * s, .62 * s]; }); }; const shell = uw(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .4, side: THREE.DoubleSide })), h = V(L.p.x, L.p.y + .55, L.p.z - 1.5); add(L, half(1), shell, h, { do: 'open' }); add(L, half(-1).rotateZ(Math.PI), shell, V(h.x, h.y - .05, h.z), { do: 'stay' }); }
 
     { // Sky Rock: cliffs of big stones round the tower
-      const m = instances(world.stones[0], world.rockMat, 170), o = new THREE.Object3D(); for (let i = 0; i < 170; i++) { const a = i * 2.4, y = lerp(-7, 43, i / 170); let r = 33; while (r > 9 && height(SKY.x + Math.cos(a) * r, SKY.z + Math.sin(a) * r) < y) r -= .4; o.position.set(SKY.x + Math.cos(a) * r, y, SKY.z + Math.sin(a) * r); o.rotation.set(R() * .5, R() * 6, R() * .5); const s = 2.2 + R() * 1.9; o.scale.set(s, s * (1.2 + R() * .8), s); o.updateMatrix(); m.setMatrixAt(i, o.matrix); } m.castShadow = m.receiveShadow = true; m.computeBoundingSphere(); scene.add(m); }
+      const l = [], o = new THREE.Object3D(); for (let i = 0; i < 170; i++) { const a = i * 2.4, y = lerp(-7, 43, i / 170); let r = 33; while (r > 9 && height(SKY.x + Math.cos(a) * r, SKY.z + Math.sin(a) * r) < y) r -= .4; o.position.set(SKY.x + Math.cos(a) * r, y, SKY.z + Math.sin(a) * r); o.rotation.set(R() * .5, R() * 6, R() * .5); const s = 2.2 + R() * 1.9; o.scale.set(s, s * (1.2 + R() * .8), s); o.updateMatrix(); l.push({ p: o.position.clone(), s: o.scale.y, m: o.matrix.clone() }); } world.landmark(world.boulder[0], l); }
 
     // ---------- The signs ----------
     const slab = merge([box(3.1, 2.3, .34, 0, 2.1, 0, .8), box(.4, 1.6, .3, -1, .6, 0, .7), box(.4, 1.6, .3, 1, .6, 0, .7), box(3.4, .3, .5, 0, 3.35, 0, 1)]), face = new THREE.PlaneGeometry(2.72, 1.7).translate(0, 2.15, .32), from = { temple: [0, 8.4, 0], song: [2.5, 4, .5], tower: [3, 3.5, .7], wall: [4.2, 3, 1.57], lid: [0, 4.4, 0], race: [-4.6, 3.4, -.9], weed: [3, 5, .5], roar: [-3.4, 3.4, -.8], thorn: [3.4, 3.4, .8], dig: [3, -2.6, Math.PI], clam: [-3.6, -1, -1.2] };

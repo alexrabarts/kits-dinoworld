@@ -38,7 +38,10 @@ const plant = (l) => mergeGeometries(l.map((g) => { if (g.index) g = g.toNonInde
 const tree = (l) => [plant(l), ...[0, 1].map((i) => plant(l.map((g) => g.low?.[i]?.()).filter(Boolean)))].map((g, i) => g.setAttribute('lv', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count).fill(i), 1)));
 // Two versions of a tree change over within a band of distance. One draws the dots that the other leaves out, so nothing jumps. uBand holds where each version ends.
 const LOD = { uEye: { value: new THREE.Vector3() }, uBand: { value: new THREE.Vector3(48, 110, 290) } }, LODV = 'attribute float lv;uniform vec3 uEye,uBand;varying vec2 vCut;', LODF = 'varying vec2 vCut;';
+const MARK = { uEye: LOD.uEye, uBand: { value: new THREE.Vector3(48, 110, 1e5) } }; // for a landmark, which is seen from everywhere
 const PICK = '{float td=length(instanceMatrix[3].xyz-uEye);vec3 q=vec3(smoothstep(uBand.x*.85,uBand.x,td),smoothstep(uBand.y*.85,uBand.y,td),smoothstep(uBand.z*.85,uBand.z,td))*1.1-.05;vCut=lv<.5?vec2(2.,q.x):lv<1.5?q.xy:q.yz;}';
+// A boulder can be 1 m or 7 m wide, so its versions change by distance for its size. BIG is the share of uBand.x at which the second and the third version of a 1 m boulder start.
+const BIG = [.3, .9], PICKB = PICK.replace('vec3 q=', `float bs=length(instanceMatrix[1].xyz);vec3 bb=vec3(min(uBand.x*${BIG[0]}*bs,uBand.z),min(uBand.x*${BIG[1].toFixed(1)}*bs,uBand.z),uBand.z);vec3 q=`).replace(/uBand\.([xyz])(?=\*\.85|,td)/g, 'bb.$1');
 const CUT = '{float cn=fract(52.98*fract(dot(gl_FragCoord.xy,vec2(.0671,.00584))));if(cn>=vCut.x||cn<vCut.y)discard;}';
 // The wind: gusts cross the land as fronts, and grass, plants and trees all bend to the same ones. LEAN bends a plant with the wind by its height in metres.
 const GUST = 'float gust(vec2 p){return pow(max(.5+.5*sin(dot(p,vec2(.112,.084))-uTime*1.5+1.7*sin(dot(p,vec2(-.031,.043))+uTime*.17)),0.),3.)*(.55+.45*sin(dot(p,vec2(.021,-.034))-uTime*.23));}';
@@ -123,22 +126,26 @@ export class World {
       l.forEach((e, i) => { o.position.copy(e.p); o.rotation.set(e.rx || 0, e.ry || 0, e.rz || 0); o.scale.set(e.s * (e.sx || 1), e.s * (e.sy || 1), e.s * (e.sx || 1)); o.updateMatrix(); m.setMatrixAt(i, o.matrix); m.setColorAt(i, c.setRGB(...(e.c || [1, 1, 1]))); });
       m.castShadow = shadow; m.receiveShadow = true; m.computeBoundingSphere(); this.scene.add(m); (this.blocks ||= []).push({ m, far, sea: l[0].p.y < 0, any: cells.size === 1 && l.some((e) => e.p.y >= 0) }); }
     return m; }
-  // Trees are not split into blocks. Every kind has one list for each of its three versions, filled again when the camera has moved 3 m. So a far tree has a twentieth of the triangles, and all trees take few draw calls.
-  wood(geos, mat, list, ao, dark) {
-    const o = new THREE.Object3D(); for (const e of list) { if (!e.s) continue; this.shade.push([e.p.x, e.p.z, ao * e.s, dark]); if (nearCave(e.p.x, e.p.z, 11 + Math.min(3, e.s))) continue; o.position.copy(e.p); o.rotation.y = e.ry; o.scale.setScalar(e.s); o.updateMatrix(); let w = (this.woods ||= []).find((q) => q.geos === geos); if (!w) this.woods.push(w = { geos, mat, l: [] }); w.l.push({ p: e.p, m: o.matrix.clone(), c: new THREE.Color(...(e.c || [1, 1, 1])), d: 0 }); }
+  // Trees and boulders are not split into blocks. Every kind has one list for each of its three versions, filled again when the camera has moved 3 m. So a far tree has a twentieth of the triangles, and all of them take few draw calls.
+  wood(geos, mat, list, ao = 0, dark = .5) {
+    const o = new THREE.Object3D(); for (const e of list) { if (!e.s) continue; if (ao) this.shade.push([e.p.x, e.p.z, ao * e.s, dark]); if (nearCave(e.p.x, e.p.z, 11 + Math.min(3, e.s))) continue; o.position.copy(e.p); o.rotation.y = e.ry; o.scale.setScalar(e.s); o.updateMatrix(); let w = (this.woods ||= []).find((q) => q.geos === geos); if (!w) this.woods.push(w = { geos, mat, l: [] }); w.l.push({ p: e.p, s: e.s, m: o.matrix.clone(), c: new THREE.Color(...(e.c || [1, 1, 1])), d: 0 }); }
   }
+  // A landmark of boulders, made after the world: a list of { p, s, m }, with s the height scale.
+  landmark(geos, l) { const w = { geos, mat: this.markMat, mark: true, l: l.map((t) => ({ ...t, c: new THREE.Color(1, 1, 1), d: 0 })) }; this.woods.push(w); this.grow(w); this.at.x = 1e9; }
+  grow(w) { w.m = w.geos.map((g, i) => { const m = instances(g, w.mat, w.l.length); w.l.forEach((t, j) => { m.setMatrixAt(j, t.m); m.setColorAt(j, t.c); }); m.castShadow = i < 2 || !!w.geos.rock; m.receiveShadow = true; m.frustumCulled = false; m.userData.wood = i; this.scene.add(m); return m; }); }
   stand() {
-    for (const w of this.woods) w.m = w.geos.map((g, i) => { const m = instances(g, w.mat, w.l.length); w.l.forEach((t, j) => { m.setMatrixAt(j, t.m); m.setColorAt(j, t.c); }); m.castShadow = i < 2; m.receiveShadow = true; m.frustumCulled = false; m.userData.wood = i; this.scene.add(m); return m; });
+    for (const w of this.woods) this.grow(w);
     this.at = new THREE.Vector3(1e9, 0, 0); this.band = LOD.uBand.value;
   }
-  thin(p, under) { // which trees are drawn, and in which version
-    const near = this.reach ?? 1, B = this.band; LOD.uEye.value.copy(p); if (near !== this.was) { this.was = near; B.set(48 * near, 60 + 50 * near, 145 * (1 + near)); this.at.x = 1e9; } // shadows reach 85 m, and only the first two versions throw one
-    if (this.at.distanceToSquared(p) > 9) { this.at.copy(p); const from = [0, B.x * .85 - 4, B.y * .85 - 4], to = [B.x + 4, B.y + 4, B.z + 4];
-      for (const { l, m } of this.woods) { for (const t of l) t.d = t.p.distanceTo(p); l.sort((a, b) => a.d - b.d); m.forEach((q, i) => { let n = 0; for (const t of l) if (t.d > from[i] && t.d < to[i]) { q.setMatrixAt(n, t.m); q.setColorAt(n++, t.c); } q.count = n; q.instanceMatrix.needsUpdate = true; (q.kitTint || q.instanceColor).needsUpdate = true; }); } }
-    for (const { m } of this.woods) for (const q of m) q.visible = !under && q.count > 0;
+  thin(p, under) { // which trees and boulders are drawn, and in which version
+    const near = this.reach ?? 1, B = this.band; LOD.uEye.value.copy(p); if (near !== this.was) { this.was = near; B.set(48 * near, 60 + 50 * near, 145 * (1 + near)); MARK.uBand.value.x = B.x; this.at.x = 1e9; } // shadows reach 85 m, and only the first two versions of a tree throw one
+    if (this.at.distanceToSquared(p) > 9) { this.at.copy(p); const both = (a, b, c) => [[0, a * .85 - 4, b * .85 - 4], [a + 4, b + 4, c + 4]], trees = both(B.x, B.y, B.z);
+      for (const { l, m, geos, mark } of this.woods) { const end = mark ? 1e5 : B.z; if (geos.rock) for (const t of l) t.b = both(Math.min(B.x * BIG[0] * t.s, end), Math.min(B.x * BIG[1] * t.s, end), end);
+        for (const t of l) t.d = t.p.distanceTo(p); l.sort((a, b) => a.d - b.d); m.forEach((q, i) => { let n = 0; for (const t of l) { const [from, to] = t.b || trees; if (t.d <= from[i] || t.d >= to[i]) continue; q.setMatrixAt(n, t.m); q.setColorAt(n++, t.c); } q.count = n; q.instanceMatrix.needsUpdate = true; (q.kitTint || q.instanceColor).needsUpdate = true; }); } }
+    for (const { m, geos } of this.woods) for (const q of m) q.visible = (!under || !!geos.rock) && q.count > 0; // boulders lie on land and on the sea floor
   }
   mow(x, z, r) { // Take away the plants and small trees in a circle, for a place that is chosen after they are planted.
-    const M4 = new THREE.Matrix4(); for (const { m } of this.blocks) { const s = m.boundingSphere; if (Math.hypot(s.center.x - x, s.center.z - z) > s.radius + r) continue; let hit = false; for (let i = 0; i < m.count; i++) { m.getMatrixAt(i, M4); const e = M4.elements; if (Math.hypot(e[12] - x, e[14] - z) < r) { m.setMatrixAt(i, M4.makeScale(0, 0, 0).setPosition(x, -60, z)); hit = true; } } if (hit) m.instanceMatrix.needsUpdate = true; } for (const w of this.woods) w.l = w.l.filter((t) => Math.hypot(t.p.x - x, t.p.z - z) >= r); this.at.x = 1e9; this.trees = this.trees.filter((t) => Math.hypot(t.x - x, t.z - z) >= r); this.count = -1; this.clear(x, z, r); }
+    const M4 = new THREE.Matrix4(); for (const { m } of this.blocks) { const s = m.boundingSphere; if (Math.hypot(s.center.x - x, s.center.z - z) > s.radius + r) continue; let hit = false; for (let i = 0; i < m.count; i++) { m.getMatrixAt(i, M4); const e = M4.elements; if (Math.hypot(e[12] - x, e[14] - z) < r) { m.setMatrixAt(i, M4.makeScale(0, 0, 0).setPosition(x, -60, z)); hit = true; } } if (hit) m.instanceMatrix.needsUpdate = true; } for (const w of this.woods) if (!w.mark) w.l = w.l.filter((t) => Math.hypot(t.p.x - x, t.p.z - z) >= r); this.at.x = 1e9; this.trees = this.trees.filter((t) => Math.hypot(t.x - x, t.z - z) >= r); this.count = -1; this.clear(x, z, r); }
   // The graphics level: the share of the grass and the low leaves, and how far away plants are drawn. Trees keep more of their distance, because they are seen from far.
   lushness(n, far) { for (const [m, k] of [[this.gr, n], [this.far, far], ...this.gr2.map((q) => [q, n])]) { m.userData.all ??= m.count; m.count = Math.round(m.userData.all * k); } }
   cull(p) { const under = p.y < 0; this.thin(p, under); this.gr.visible = !under; this.far.visible = !under && this.far.count > 0; const near = this.reach ?? 1, wide = (1 + near) / 2; for (const b of this.blocks) { const s = b.m.boundingSphere; b.m.visible = (b.sea === under || (b.any && !under)) && s.center.distanceTo(p) - s.radius < (under ? Math.min(b.far, 130) : b.far) * (b.far > 200 ? wide : near); } }
@@ -177,15 +184,16 @@ export class World {
       add(p, nn, ix); }
   }
   boulders() {
-    const mat = this.rockMat = uw(new THREE.MeshStandardMaterial({ roughness: .9 }), { uniforms: SEE, fpars: `${SEEP}uniform sampler2D uH;${MAPUV}`,
-      color: `${CLEARVIEW}vec3 wn=toW(vNormal);vec3 tp=wPos*.33;float a=fbm(wPos.xz*.9+wPos.y*.7),b=fbm(wPos.xy*2.3+wPos.z);vec4 t=triA(3.,tp,wn),q=triN(3.,tp,wn);
+    const rock = (lod) => uw(new THREE.MeshStandardMaterial({ roughness: .9 }), { uniforms: { ...SEE, ...lod }, ...(lod ? { vpars: LODV, vert: PICKB } : {}), fpars: `${SEEP}${lod ? LODF : ''}uniform sampler2D uH;${MAPUV}`,
+      color: `${lod ? CUT : ''}${CLEARVIEW}vec3 wn=toW(vNormal);vec3 tp=wPos*.33;float a=fbm(wPos.xz*.9+wPos.y*.7),b=fbm(wPos.xy*2.3+wPos.z);vec4 t=triA(3.,tp,wn),q=triN(3.,tp,wn);
         vec3 rk=t.rgb*1.25*(.7+.6*a);float un=step(wPos.y,0.);rk=mix(rk,mix(vec3(.5,.1,.24),vec3(.8,.32,.1),b)*(.5+t.a),smoothstep(.52,.68,fbm(wPos.xz*.33+wPos.y*.4+8.))*.7*un);
         float as=texture2D(uH,mapUv(wPos.xz)).g*(1.-un);rk*=mix(1.,.45,as);float ms=smoothstep(.35,.8,wn.y+a*.4-t.a*.35)*.92*(1.-as);vec4 g=tA(0.,wPos.xz*.75);rk=mix(rk,g.rgb*mix(vec3(.95),vec3(.6,1.3,1.6),un)*(.7+b),ms);diffuseColor.rgb=rk*mix(.55,1.,q.w)*(.55+.45*smoothstep(-.7,.3,wn.y));`,
       normal: 'normal=normalize(normal+toV(mix(q.xyz*1.3,tN(0.,wPos.xz*.75).xzy*vec3(1.,0.,1.),ms)));' });
+    this.rockMat = rock(); this.boulderMat = rock(LOD); this.markMat = rock(MARK); this.boulder = [];
     for (let k = 0; k < 4; k++) {
-      const g = blob(11, (v) => { const n = fbm(v.x * 1.4 + k * 9 + 20, v.y * 1.4 + v.z * 1.7 + 20), m = fbm(v.x * 4 + v.z * 3 + 30, v.y * 4 + k + 30); v.multiplyScalar(.55 + n * .75 + m * .16); v.y *= .75 + k * .14; });
+      const make = (n) => blob(n, (v) => { const n = fbm(v.x * 1.4 + k * 9 + 20, v.y * 1.4 + v.z * 1.7 + 20), m = fbm(v.x * 4 + v.z * 3 + 30, v.y * 4 + k + 30); v.multiplyScalar(.55 + n * .75 + m * .16); v.y *= .75 + k * .14; }), g = make(11), geos = [g, make(7), make(3)].map((q, i) => { const o = q.clone(); return o.setAttribute('lv', new THREE.BufferAttribute(new Float32Array(o.attributes.position.count).fill(i), 1)); });
       const list = []; for (let i = 0; i < 26; i++) { const land = i % 2, s = land ? .6 + R() ** 2 * 3 : 1 + R() ** 2 * 6, p = this.spot(land, land ? 1 : 4, land ? 20 : 40); for (let q = 0; q < 8; q++) p.y = Math.min(p.y, this.height(p.x + Math.cos(q * .785) * s * .6, p.z + Math.sin(q * .785) * s * .6)); p.y += s * .12; list.push({ p, s, ry: R() * TAU }); this.rocks.push({ p, r: s * .9 }); }
-      this.put(g, mat, list, true, 260, 1.5, .75); (this.stones ||= []).push(g);
+      geos.rock = true; this.boulder.push(geos); this.wood(geos, this.boulderMat, list, 1.5, .75); (this.stones ||= []).push(g);
     }
   }
   forest() {
@@ -240,7 +248,7 @@ export class World {
     for (const s of [3, 7, 12]) this.put(dead(s), bm, set(18, F, 1.5, 14, .8, 1.7, (p, k) => solid(p, .32 * k)), true, 260, 1.4, .5);
     const hex = (seed) => { const q = rng(seed), l = []; for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) { const x = (i + (j % 2) * .5) * .92, z = j * .8, d = Math.hypot(x, z); if (d > 2.1) continue; const h = (3.6 - d * 1.2) * (.6 + q() * .7) + .4; l.push(tint(new THREE.CylinderGeometry(.5, .52, h + 1, 6).translate(x, h / 2 - .5, z), 1, 1, 1)); } return merge(l); };
     for (const s of [5, 9]) this.put(hex(s), this.rockMat, set(13, F, 1.5, 14, .8, 1.9, (p, k) => this.rocks.push({ p: V(p.x, p.y, p.z), r: 1.9 * k }), 3), true, 260, 2.6, .7);
-    this.stones.forEach((g) => { this.put(g, this.rockMat, set(10, F, 1.5, 16, .7, 2.6, (p, k) => this.rocks.push({ p: V(p.x, p.y, p.z), r: .9 * k }), 2), true, 260, 1.5, .75); this.put(g, this.rockMat, set(9, C, -40, -9, 1.4, 5, (p, k) => this.rocks.push({ p: V(p.x, p.y, p.z), r: .9 * k }), 6), true, 260); });
+    this.boulder.forEach((g) => { this.wood(g, this.boulderMat, set(10, F, 1.5, 16, .7, 2.6, (p, k) => this.rocks.push({ p: V(p.x, p.y, p.z), r: .9 * k }), 2), 1.5, .75); this.wood(g, this.boulderMat, set(9, C, -40, -9, 1.4, 5, (p, k) => this.rocks.push({ p: V(p.x, p.y, p.z), r: .9 * k }), 6)); });
     // Green things live near the lagoon
     this.put(...this.kit.fern, set(420, L, 1.4, 12, .5, 1.4), false, 85, .95, .42); this.wood(...this.kit.cycad, set(18, L, 1.6, 12, .6, 1.2, (p, k) => solid(p, .5 * k)), 1.9, .6); this.wood(...this.kit.palm, set(16, L, 1.2, 6, .8, 1.3, (p, k) => solid(p, .3 * k)), 1.6, .4); this.wood(...this.kit.treefern, set(9, L, 2, 14, .7, 1.1, (p, k) => solid(p, .4 * k)), 2.2, .5); this.wood(...this.kit.palm, set(9, { x: GATE.x, z: GATE.z, w: 34, h: 34 }, 1.1, 2.9, .8, 1.2, (p, k) => solid(p, .3 * k)).filter((e) => Math.hypot(e.p.x - GATE.x, e.p.z - GATE.z) > 8), 1.6, .4);
     const beds = Array.from({ length: 30 }, () => pick(C, -34, -12, 2)); for (const [g, m, a, b] of this.reef) this.put(g, m, Array.from({ length: 52 }, () => { const c = beds[Math.floor(r() * 30)], q = r() * TAU, d = Math.sqrt(r()) * 9, x = c.x + Math.cos(q) * d, z = c.z + Math.sin(q) * d; return { p: V(x, M.height(x, z) - .1, z), s: lerp(a, b, r() * r()) * 1.2, ry: r() * TAU, rx: (r() - .5) * .25, c: PAL[Math.floor(r() * 7)].map((v) => v * (.75 + r() * .5)) }; }));

@@ -127,7 +127,7 @@ Animals become ready to be friends one kind at a time, as the story needs them. 
 - `js/caverns.js`: the inside of the caves and their mouths.
 - `js/journey.js`: the fire temple, the volcano shrine, the sunken city, the star stones and the star gate. `g.trip` holds one bit for each step.
 - `js/jobs.js`: what each animal can do and the places that it opens. `g.jobs` holds one bit for each place.
-- `js/hero.js`, `js/world.js`, `js/alien.js`, `js/fish.js`: the hero, the island and sea, the alien story and the small fish. A tree has three versions, for close by, further off and far away, and fades from one to the next. Grass, plants and trees bend to the same gusts.
+- `js/hero.js`, `js/world.js`, `js/alien.js`, `js/fish.js`: the hero, the island and sea, the alien story and the small fish. A tree or a boulder has three versions, for close by, further off and far away, and fades from one to the next. Grass, plants and trees bend to the same gusts.
 - `js/outfit.js`: the backpack, the boy's hair and the girl's ringlets.
 - `js/tribe.js`: the cave people, their camp and the raids.
 - `js/check.js`: the device check. Add `?check` to the address to see how a tablet draws the ground.
