@@ -17,7 +17,7 @@ export class Post {
     this.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)); this.quad.frustumCulled = false;
     this.qs = new THREE.Scene(); this.qs.add(this.quad); this.qc = new THREE.OrthographicCamera();
     const mk = (uniforms, fragmentShader, extra = {}) => shader({
-      uniforms, vertexShader: VS, fragmentShader, depthTest: false, depthWrite: false, ...extra });
+      last: true, uniforms, vertexShader: VS, fragmentShader, depthTest: false, depthWrite: false, ...extra });
 
     this.mShaft = mk({ ...U, tD: { value: null }, uPI: { value: new THREE.Matrix4() }, uCW: { value: new THREE.Matrix4() }, uRes: { value: new THREE.Vector2() }, uUnder: { value: 0 }, uSunS: { value: new THREE.Vector3() } }, `
       ${WATER}

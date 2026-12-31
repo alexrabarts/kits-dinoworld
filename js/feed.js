@@ -27,6 +27,7 @@ export class Feeding {
     const dot = new THREE.MeshBasicMaterial({ color: 0xffe07a, fog: false }), dg = new THREE.SphereGeometry(.055, 10, 8); this.dots = Array.from({ length: 9 }, () => { const m = new THREE.Mesh(dg, dot); m.visible = false; scene.add(m); return m; });
     $('trust').innerHTML = '';
   }
+  point(p) { t2.copy(p).sub(this.b.pos).sub(this.rest).clampLength(0, this.size(this.b) * 3); this.aim.copy(this.rest).add(t2); } // aim at a point in the world
   // ---------- Which animal ----------
   near(b) { b.maw(t1); return Math.hypot(t1.x - this.g.pos.x, t1.z - this.g.pos.z) - (this.g.mount ? this.g.mount.rad : 0); }
   pick(want) {
@@ -46,7 +47,7 @@ export class Feeding {
     const g = this.g, b = this.b; if (!b || this.fly) return; const kind = this.food(b), top = this.high(b), hit = this.good; if (this.bag[kind]) this.bag[kind]--; g.hero.toss = .34; g.hero.cock = false; g.audio.tone(260, 620, .16, .14, 'sine');
     const from = this.hand(V()), to = this.spot(V()); if (top) to.y = Math.min(to.y, g.pos.y + TALL - 1.5); this.fly = { t: 0, T: .3 + from.distanceTo(to) * .022, from, to, b, hit, kind, top, shut: b.gape < .55, liked: kind === likes(b) }; if (hit) b.wait = this.fly.T + .1; this.snack.geometry = this.shape[kind];
   }
-  hand(out) { const g = this.g; return out.copy(g.mount ? g.hero.root.position : g.pos).add(t5.set(-Math.cos(g.hero.root.rotation.y) * .2, g.swim ? .3 : 1.15, Math.sin(g.hero.root.rotation.y) * .2)); }
+  hand(out) { const g = this.g; if (g.vr?.hand(out)) return out; return out.copy(g.mount ? g.hero.root.position : g.pos).add(t5.set(-Math.cos(g.hero.root.rotation.y) * .2, g.swim ? .3 : 1.15, Math.sin(g.hero.root.rotation.y) * .2)); }
   high(b) { b.maw(t4); return t4.y - this.hand(t3).y > TALL; } // too high to throw
   land(f) {
     const g = this.g, b = f.b, first = !this.rules.known(b), k = (f.liked ? 2 : 1) * (first ? 1 : 2); // a second friend of the same kind is quicker
@@ -69,8 +70,8 @@ export class Feeding {
     this.old = q; q.woo = .4; q.maw(t1); t2.copy(t1).sub(q.pos); if (q !== was) { this.rest.copy(t2); this.aim.copy(t2); } t4.copy(this.rest); this.rest.lerp(t2, damp(q.bow > .3 ? 4 : .9, dt)); if (this.on) this.aim.add(t4.subVectors(this.rest, t4)); /* a held aim goes with the head when it comes down */ const r = this.size(q);
     if (this.on) { t3.copy(t2).sub(this.aim); if (t3.length() < r * 1.6) this.aim.addScaledVector(t3, damp(1.6, dt)); /* a little help */ } else this.aim.copy(this.rest);
     const off = this.aim.distanceTo(t2); this.good = !this.fly && q.chew <= 0 && q.gape > .55 && off < r * (this.on ? 1.1 : 1.6) && !this.high(q); q.maw(t1);
-    if (this.on) { this.held.geometry = this.shape[this.food(q)]; this.hand(this.held.position); this.held.position.y += .25; const a = this.held.position, z = this.spot(t2); this.dots.forEach((d, i) => { const k = (i + 1 + (g.time * 2 % 1)) / 11; d.visible = true; d.position.lerpVectors(a, z, k); d.position.y += Math.sin(k * Math.PI) * (.5 + a.distanceTo(z) * .09); }); }
-    if (!this.hinted && this.rules.quiet() && live) { this.hinted = true; const touch = document.body.classList.contains('touch'); g.say('Aim at its mouth!', touch ? 'Hold the button. Let go when the ring is green' : 'Hold E. Let go when the ring is green', 'Hold the button, and aim at its mouth! Let go when the ring is green!', 5200); }
+    if (this.on) { this.held.geometry = this.shape[this.food(q)]; this.hand(this.held.position); const near = !!g.vr?.first; this.held.scale.setScalar(near ? .4 : 1); this.held.position.y += near ? .06 : .25; /* close to the eyes it must be small */ const a = this.held.position, z = this.spot(t2); this.dots.forEach((d, i) => { const k = (i + 1 + (g.time * 2 % 1)) / 11; d.visible = true; d.scale.setScalar(near ? .2 + k * .8 : 1); d.position.lerpVectors(a, z, k); d.position.y += Math.sin(k * Math.PI) * (.5 + a.distanceTo(z) * .09); }); }
+    if (!this.hinted && this.rules.quiet() && live) { this.hinted = true; const touch = document.body.classList.contains('touch'); g.say('Aim at its mouth!', g.vr?.on ? `Hold the trigger and point. Let go when the ring is green` : touch ? 'Hold the button. Let go when the ring is green' : 'Hold E. Let go when the ring is green', 'Hold the button, and aim at its mouth! Let go when the ring is green!', 5200); }
     this.circle('ring', t1, r, this.good ? 'good' : this.high(q) ? 'far' : ''); this.circle('aim', this.on ? this.spot(t2) : null, r * .5, this.good ? 'good' : ''); this.trust(q);
   }
   circle(id, p, r, cls) { const e = $(id), c = this.g.cam; if (!p) { e.hidden = true; return; } const L = c.position.distanceTo(p); t3.copy(p).project(c); e.hidden = t3.z > 1 || Math.abs(t3.x) > 1.05 || Math.abs(t3.y) > 1.05; if (e.hidden) return; const s = Math.max(id === 'ring' ? 74 : 34, r * 2 * innerHeight / (2 * Math.tan(c.fov * Math.PI / 360) * L)); e.className = cls; e.style.width = e.style.height = `${s.toFixed(0)}px`; e.style.left = `${(t3.x * .5 + .5) * 100}%`; e.style.top = `${(.5 - t3.y * .5) * 100}%`; if (id === 'ring') this.px = [(t3.x * .5 + .5) * innerWidth, (.5 - t3.y * .5) * innerHeight, s]; }

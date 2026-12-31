@@ -29,6 +29,25 @@ On a tablet, use "Add to Home Screen" for a full-screen game with its own icon. 
 | Hear the goal again | Tap the goal | H or click the goal | |
 | Pause / mute / invert up and down | Buttons | P / M / I | |
 
+## VR
+
+Open the game in the browser of a Meta Quest 3 and press **Enter VR**. The button shows only in a browser that says it can show VR; it is on the title and on the pause screen. You see the island through the eyes of the hero.
+
+| Action | Controller |
+|---|---|
+| Move, swim, steer or fly | Left stick. You go where you look, up and down too |
+| Turn | Right stick, in steps of 30 degrees |
+| Run | Grip |
+| Ride, use, zap | Trigger |
+| Throw food | Hold the trigger, point at the mouth, let go on green |
+| Jump, or go fast when riding or swimming | A |
+| Call a friend, or get off | B |
+| Hear the goal again, or roar | X |
+| Pause | Y |
+| Dino book | Press the left stick |
+
+In a menu, point with a hand and press the trigger. With no controllers, hold a pinch with the left hand to go, and tap with the right hand to act. Film scenes stand still and cut with a short blink. The edges go dark when you move fast, which helps against feeling sick; the pause screen can turn that off. Photos, typing a name or a room code, and **Move my game** need the normal screen: do these first, then enter VR.
+
 ## Play together
 
 Up to four devices can share one island. On the first, press **Play together**, then **Start a game**. On each of the others, point the camera at the QR code and open the link, then press **Join**. You can also press **Play together** and type the six-letter code, or open the link that **Send the link** makes. The first player is Kit. The second player is a girl, a little taller, with brown ringlets. The third is a boy with a blue shirt and dark hair, and the fourth is a girl with a purple shirt and red ringlets. Each has an arrow over the head in their own colour. Friends can join or leave at any time, but the game ends when the first device leaves. Eggs, friends and story steps are shared. The game saves on the first device only.
@@ -139,6 +158,7 @@ Animals become ready to be friends one kind at a time, as the story needs them. 
 - `js/main.js`: input, rules, camera, HUD and saving. `GOALS` and `LEVELS` set the order and pace.
 - `js/qr.js`: draws the QR code that joins a game. It needs no library.
 - `js/net.js`: games for up to four players, with the first device in the middle. One player moves each animal at a time; progress only grows, so it merges in any order.
+- `js/vr.js`: the headset. The view, the hands, the boards, the menus (it draws the page's own buttons on a board) and the levels that keep up the speed. A headset browser uses WebGL, because three.js has WebXR there, and draws straight to the headset without `js/post.js`, so `shader()` in `js/gfx.js` does the colours. Big models have simple copies for a distance.
 - `js/audio.js`: synthesised sound and music, and the recorded voice.
 - `js/words.js`: cuts a spoken line into sentences.
 
@@ -149,6 +169,8 @@ Only the voice is recorded sound.
 Run `just stamp` after a change to a script or style file. It puts file versions in `index.html`, so a browser never mixes old and new files. `just test` checks the syntax, the graphics levels and the versions. To play the story automatically, run this in the browser console:
 
     await import('./bot.js').then(m => m.run())
+
+To test VR with no headset, load Meta's emulator (IWER, the `iwer` package) before the page's own scripts, with `installRuntime({ forceInstall: true })`.
 
 `m.finish()` plays the finale and the boss. It needs a game with a full book.
 
